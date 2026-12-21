@@ -49,7 +49,7 @@ game, and BOSSFALL sees the win or the death by itself.
 <td><b>🔥 Hard and impossible bosses</b><br>Tag bosses by difficulty, race the hard ones only, and enjoy the summon when an impossible one comes up.</td>
 </tr>
 <tr>
-<td><b>📚 10 games, about 150 bosses</b><br>With a picture for each boss. Add your own games too.</td>
+<td><b>📚 11 games, about 170 bosses</b><br>With a picture for each boss. Add your own games too.</td>
 <td><b>🗂️ Knows your library</b><br>Reads your Steam library to tick the games you own and find where they are installed.</td>
 </tr>
 </table>
@@ -111,15 +111,15 @@ yourself and press **Beaten** or **Failed**.
 | Cuphead | ✅ | ✅ | ✅ |
 | Enter the Gungeon | ✅ | ✅ | ✅ |
 | Hollow Knight: Silksong | ✅ | ✅ | ✅ |
+| Hollow Knight (Godhome arenas) | ✅ | ✅ | ✅ |
 | Terraria (through tModLoader) | ✅ | ✅ | ✅ |
 | The Binding of Isaac: Rebirth (Repentance) | ✅ | ✅ | ✅ |
 | Elden Ring (through Mod Engine 2, offline) | ✅ | ✅ beta | ✅ |
-| Dark Souls Remastered | nearest bonfire | ✅ | ✅ |
+| Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
 | Monster Hunter: World | — | pick 1 of 3 sets | — |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
 
-Being worked on: Dark Souls Remastered in front of the boss, Sekiro, Elden Ring Nightreign, Monster Hunter: World in
-game, Hollow Knight.
+Being worked on: Sekiro, Elden Ring Nightreign, Monster Hunter: World in game.
 
 ## FAQ
 
@@ -128,8 +128,8 @@ game, Hollow Knight.
 
 <br>
 
-No. The mods play a separate copy (Elden Ring and Dark Souls redirect the game to a BOSSFALL save, Silksong and
-Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world). The only feature that
+No. The mods play a separate copy (Elden Ring and Dark Souls redirect the game to a BOSSFALL save, Hollow Knight,
+Silksong and Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world). The only feature that
 replaces a save file is **Démarrer devant le boss** in a game's Boss window, which you set up yourself, and it copies
 your current saves aside first.
 

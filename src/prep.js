@@ -135,7 +135,8 @@ const terraria = {
 // Cuphead: BepInEx (shipped in src/mods/bepinex) + our plugin, which loads the fight and blocks saving.
 // BepInEx games (Unity): the plugin reads request.json, starts the fight and writes result.json.
 // An existing BepInEx (the player's own mods) is kept as is: only installed when missing.
-const bepinex = (name, appid, exe, mod, msg) => {
+// notDirect: bosses the plugin cannot load, launched normally.
+const bepinex = (name, appid, exe, mod, msg, notDirect = []) => {
   const g = {
     name,
     dir(ctx) {
@@ -160,6 +161,7 @@ const bepinex = (name, appid, exe, mod, msg) => {
       fs.copyFileSync(path.join(ctx.modsSrc, mod, 'BossFall.dll'), path.join(g.plugin(ctx), 'BossFall.dll'));
     },
     prepare(ctx, boss) {
+      if (notDirect.includes(boss)) return null;
       g.install(ctx);
       fs.rmSync(path.join(g.plugin(ctx), 'result.json'), { force: true });
       fs.writeFileSync(path.join(g.plugin(ctx), 'request.json'), request(boss));
@@ -176,6 +178,9 @@ const cuphead = bepinex('Cuphead', 268910, 'Cuphead.exe', 'cuphead',
   boss => tr(`Cuphead se lance : appuie sur une touche à l'écran titre, le combat contre ${boss} démarre tout seul (ta sauvegarde n'est pas touchée).`, `Cuphead is starting: press a key on the title screen, the fight against ${boss} starts on its own (your save is not touched).`));
 const silksong = bepinex('Hollow Knight: Silksong', 1030300, 'Hollow Knight Silksong.exe', 'silksong',
   boss => tr(`Silksong se lance : à l'écran titre, la partie démarre toute seule devant ${boss} (ta sauvegarde n'est pas touchée). Si la victoire n'est pas détectée, clique sur Réussi.`, `Silksong is starting: on the title screen, the game starts on its own in front of ${boss} (your save is not touched). If the win is not detected, click Beaten.`));
+const hollowknight = bepinex('Hollow Knight', 367520, 'hollow_knight.exe', 'hollowknight',
+  boss => tr(`Hollow Knight se lance : à l'écran titre, le combat contre ${boss} démarre tout seul, avec un stuff aléatoire (ta sauvegarde n'est pas touchée).`, `Hollow Knight is starting: on the title screen, the fight against ${boss} starts on its own, with random gear (your save is not touched).`),
+  ['Hollow Knight', 'The Radiance']); // story fights without a Godhome arena
 
 const gungeon = bepinex('Enter the Gungeon', 311690, 'EtG.exe', 'gungeon',
   boss => tr(`Enter the Gungeon se lance : la partie démarre toute seule devant la porte de ${boss}, avec un perso et un stuff au hasard (ta sauvegarde n'est pas touchée).`, `Enter the Gungeon is starting: the run starts on its own at ${boss}'s door, with a random character and gear (your save is not touched).`));
@@ -255,15 +260,35 @@ const eldenring = {
 // Dark Souls: Remastered: our mod is a dinput8.dll next to the game (no anti-cheat), idle unless a request
 // is waiting. Same idea as Elden Ring: DRAKS0005.bf2 = copy of the player's save, boss back, gear, bonfire.
 const DSR = require('./darksouls.json');
+// Equipment slots of the game: 0/2 left hand, 1/3 right hand, 8-11 armour, 13/14 rings.
 function dsrRequest(boss, rand = Math.random, autotest = null) {
   const b = DSR.bosses[boss];
   if (!b) return null;
   const pick = a => a[Math.floor(rand() * a.length)];
-  const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `bonfire ${b.bonfire}`, `done ${b.done}`, `flag ${b.done} 0`];
+  // Stats a melee character usually has there (level 6 at the start, about 110 for Gwyn).
+  const n = (from, perLvl) => Math.round(from + perLvl * b.lvl);
+  const st = { vit: n(11, 2.1), att: 8, end: n(11, 1.9), str: n(13, 1.7), dex: n(12, 1.8), int: 9, fai: 9 };
+  const level = Object.values(st).reduce((t, v) => t + v, 11) - 82; // 11 = resistance
+  // 15 flasks only for the four longest fights; +3 is what most players have at Ornstein and Smough.
+  const flasks = b.lvl < 4 ? 5 : b.lvl > 13 || boss === 'Knight Artorias' ? 15 : 10;
+  const plus = boss === 'Ornstein and Smough' ? 3 : Math.min(7, Math.round(b.lvl / 2.2));
+  const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `bonfire ${b.bonfire}`, `done ${b.done}`, `flag ${b.done} 0`,
+    `char ${Object.values(st).join(' ')} ${level}`, `estus ${plus} ${flasks}`];
+  if (b.fog) lines.push(`fog ${b.fog.join(' ')}`);
   if (autotest) lines.push(`autotest ${autotest}`);
-  for (const [id, max] of [pick(DSR.weapons), pick(DSR.weapons)]) lines.push(`item 0x0 ${id + Math.min(max, Math.round(b.lvl * max / 15))} 1`);
-  for (const id of pick(DSR.sets)) lines.push(`item 0x10000000 ${id} 1`);
-  for (const id of [pick(DSR.rings), pick(DSR.rings)]) lines.push(`item 0x20000000 ${id} 1`);
+  // Only gear the character has the stats for, and light enough to roll normally (half of 40 + endurance).
+  let room = (40 + st.end) / 2 - Math.min(...DSR.sets.map(s => s.w));
+  const arm = (list, slot) => {
+    const [id, max, w] = pick(list.filter(x => x[2] <= room && x[3] <= st.str && x[4] <= st.dex && x[5] <= st.int && x[6] <= st.fai));
+    room -= w;
+    lines.push(`equip ${slot} 0x0 ${id + Math.round(b.lvl * max / 15)}`);
+  };
+  arm(DSR.weapons, 1); arm(DSR.shields, 0); arm(DSR.weapons, 3);
+  room += Math.min(...DSR.sets.map(s => s.w));
+  pick(DSR.sets.filter(s => s.w <= room)).ids.forEach((id, i) => lines.push(`equip ${8 + i} 0x10000000 ${id}`));
+  const rings = DSR.rings.filter(id => ![138, 150, 116].includes(id)); // Covenant of Artorias (Four Kings only), Calamity Ring (double damage), Dusk Crown Ring (half HP)
+  const first = boss === 'Four Kings' ? 138 : pick(rings); // without it the abyss kills
+  for (const [i, id] of [first, pick(rings.filter(r => r !== first))].entries()) lines.push(`equip ${13 + i} 0x20000000 ${id}`);
   return lines.join('\n') + '\n';
 }
 const darksouls = {
@@ -303,16 +328,16 @@ const darksouls = {
     const f = path.join(this.dir(ctx), 'BossFall');
     fs.rmSync(path.join(f, 'result.json'), { force: true });
     fs.writeFileSync(path.join(f, 'request.txt'), req);
-    return { msg: tr(`Dark Souls se lance : choisis « Continuer », tu seras téléporté au feu de camp devant ${boss} avec un stuff aléatoire (à équiper). Ta vraie sauvegarde n'est pas touchée.`, `Dark Souls is starting: pick “Continue”, you will be teleported to the bonfire in front of ${boss} with random gear (to equip). Your real save is not touched.`) };
+    return { msg: tr(`Dark Souls se lance : choisis « Continuer », tu seras téléporté devant ${boss}, au bon niveau, avec un stuff aléatoire déjà équipé. Ta vraie sauvegarde n'est pas touchée.`, `Dark Souls is starting: pick “Continue”, you will be teleported in front of ${boss}, at the right level, with random gear already equipped. Your real save is not touched.`) };
   },
   result(ctx, boss) {
     try { return readResult(path.join(this.dir(ctx), 'BossFall', 'result.json'), boss); } catch { return null; }
   },
 };
 
-const ALL = { 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 311690: gungeon };
+const ALL = { 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
 // A game whose mod isn't built/shipped yet launches normally (mods-src/* builds them into src/mods/*).
-const SHIPPED = { 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
+const SHIPPED = { 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
 const shipped = (ctx, appid) => !SHIPPED[appid] || fs.existsSync(path.join(ctx.modsSrc, ...SHIPPED[appid]));
 const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shipped(ctx, id)));
 

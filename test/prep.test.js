@@ -17,6 +17,8 @@ function pc(games = {}) {
   fs.writeFileSync(path.join(modsSrc, 'cuphead', 'BossFall.dll'), 'DLL');
   fs.mkdirSync(path.join(modsSrc, 'silksong'));
   fs.writeFileSync(path.join(modsSrc, 'silksong', 'BossFall.dll'), 'SILK');
+  fs.mkdirSync(path.join(modsSrc, 'hollowknight'));
+  fs.writeFileSync(path.join(modsSrc, 'hollowknight', 'BossFall.dll'), 'HK');
   fs.mkdirSync(path.join(modsSrc, 'gungeon'));
   fs.writeFileSync(path.join(modsSrc, 'gungeon', 'BossFall.dll'), 'ETG');
   fs.mkdirSync(path.join(modsSrc, 'bepinex', 'BepInEx', 'core'), { recursive: true });
@@ -181,6 +183,16 @@ test('Silksong: same BepInEx setup, its own plugin and messages', () => {
   assert.strictEqual(bossResult(ctx, '1030300', 'Lace'), 'lost');
 });
 
+test('Hollow Knight: Godhome fights go through the plugin, the two story fights launch normally', () => {
+  const game = tmp(); fs.writeFileSync(path.join(game, 'hollow_knight.exe'), '');
+  const ctx = pc({ 367520: game });
+  const cs = fs.readFileSync(path.join(__dirname, '..', 'mods-src', 'hollowknight', 'BossFall', 'Fights.cs'), 'utf8');
+  for (const b of require('../src/bosses.json').find(g => g.appid === 367520).bosses) {
+    const direct = cs.includes(`{ "${b}",`);
+    assert.strictEqual(prepareBoss(ctx, '367520', b) !== null, direct, b);
+  }
+});
+
 test('Enter the Gungeon: same BepInEx setup, its own plugin', () => {
   const game = tmp(); fs.writeFileSync(path.join(game, 'EtG.exe'), '');
   const ctx = pc({ 311690: game });
@@ -259,7 +271,21 @@ test('Elden Ring: request for the DLL, a fresh .bf2 copy, the real save untouche
 test('Dark Souls Remastered: needs a save, copies it, never replaces another dinput8 mod', () => {
   const { dsrRequest } = require('../src/prep.js');
   const bosses = require('../src/bosses.json').find(g => g.appid === 570940).bosses;
-  for (const b of bosses) assert.ok(dsrRequest(b), 'no Dark Souls data for ' + b);
+  const DSR = require('../src/darksouls.json');
+  for (const b of bosses) for (let i = 0; i < 200; i++) {
+    const req = dsrRequest(b); // always gear the character can use, light enough to roll
+    assert.ok(req, 'no Dark Souls data for ' + b);
+    const [, end, str, dex] = req.match(/^char \d+ \d+ (\d+) (\d+) (\d+)/m).map(Number);
+    const worn = [...req.matchAll(/^equip (\d+) 0x0 (\d+)$/gm)].map(m => (m[1] === '0' ? DSR.shields : DSR.weapons).find(w => +m[2] >= w[0] && +m[2] <= w[0] + w[1]));
+    const set = DSR.sets.find(s => req.includes(`equip 8 0x10000000 ${s.ids[0]}\n`));
+    assert.strictEqual(worn.length, 3);
+    for (const w of worn) assert.ok(w[3] <= str && w[4] <= dex, b);
+    assert.ok(worn.reduce((t, w) => t + w[2], set.w) <= (40 + end) / 2 + 0.01, b);
+  }
+  assert.match(dsrRequest('Four Kings'), /^equip 13 0x20000000 138$/m); // Covenant of Artorias
+  for (const [n, e] of [['Taurus Demon', '1 5'], ['Ornstein and Smough', '3 10'], ['Bed of Chaos', '6 10'], ['Knight Artorias', '6 15'], ['Gwyn, Lord of Cinder', '7 15']]) assert.match(dsrRequest(n), new RegExp(`^estus ${e}$`, 'm'));
+  for (let i = 0; i < 300; i++) assert.doesNotMatch(dsrRequest('Gwyn, Lord of Cinder'), /^equip 1[34] 0x20000000 (116|138|150)$/m); // half HP, useless, double damage
+  for (const [n, b] of Object.entries(DSR.bosses)) assert.ok(b.bonfire % 1000 !== 950 || n === 'Bed of Chaos', n + ': bonfire inside the arena, it wakes the boss');
   const game = tmp();
   fs.writeFileSync(path.join(game, 'DarkSoulsRemastered.exe'), 'EXE');
   const ctx = pc({ 570940: game });

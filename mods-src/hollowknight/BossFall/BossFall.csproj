@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BOSSFALL plugin for Hollow Knight (BepInEx 5, Unity 2020 Mono). Built against the player's game:
+       set GameDir if Hollow Knight lives elsewhere. Output: bin/Release/netstandard2.1/BossFall.dll -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>BossFall</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <GameDir Condition="'$(GameDir)' == ''">D:\SteamLibrary\steamapps\common\Hollow Knight</GameDir>
+    <Managed>$(GameDir)\hollow_knight_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(Managed)\PlayMaker.dll" Private="false" />
+    <Reference Include="E:\BossRush\src\mods\bepinex\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="E:\BossRush\src\mods\bepinex\BepInEx\core\0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>
