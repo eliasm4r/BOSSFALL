@@ -728,7 +728,7 @@
   }, true);
 
   (async () => {
-    db = await api.getDb();
+    db = (await api.getDb()).filter(g => g.ready); // shortcut: games without a working launch path are hidden; set "ready" in bosses.json once one works
     const cache = await api.getImages();
     for (const g of db) for (const b of g.bosses) { const u = cache[g.wiki + '|' + (g.img?.[b] || b)]; if (u) imgs[g.appid + ':' + b] = u; }
     settings = (await api.getSettings()) || {};

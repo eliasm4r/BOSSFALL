@@ -2,6 +2,7 @@
   {
     "appid": 1245620,
     "name": "Elden Ring",
+    "ready": true,
     "wiki": "eldenring",
     "bosses": [
       "Margit, the Fell Omen",
@@ -120,6 +121,7 @@
   {
     "appid": 570940,
     "name": "Dark Souls Remastered",
+    "ready": true,
     "wiki": "darksouls",
     "bosses": [
       "Asylum Demon",
@@ -260,6 +262,7 @@
   {
     "appid": 1030300,
     "name": "Hollow Knight: Silksong",
+    "ready": true,
     "wiki": "hollowknight",
     "bosses": [
       "Moss Mother",
@@ -290,6 +293,7 @@
   {
     "appid": 268910,
     "name": "Cuphead",
+    "ready": true,
     "wiki": "cuphead",
     "bosses": [
       "The Root Pack",
@@ -410,6 +414,7 @@
   {
     "appid": 582010,
     "name": "Monster Hunter: World",
+    "ready": true,
     "wiki": "monsterhunter",
     "bosses": [
       "Anjanath",
@@ -657,6 +662,7 @@
   {
     "appid": 250900,
     "name": "The Binding of Isaac: Rebirth",
+    "ready": true,
     "wiki": "bindingofisaacrebirth",
     "bosses": [
       "Mom",
@@ -686,6 +692,7 @@
   {
     "appid": 311690,
     "name": "Enter the Gungeon",
+    "ready": true,
     "wiki": "enterthegungeon",
     "bosses": [
       "Bullet King",
@@ -718,6 +725,7 @@
   {
     "appid": 105600,
     "name": "Terraria",
+    "ready": true,
     "wiki": "terraria",
     "bosses": [
       "Eye of Cthulhu",
@@ -1019,6 +1027,7 @@
   {
     "appid": 391540,
     "name": "Undertale",
+    "ready": true,
     "wiki": "undertale",
     "bosses": [
       "Toriel",
@@ -1063,6 +1072,7 @@
   {
     "appid": 1671210,
     "name": "Deltarune",
+    "ready": true,
     "wiki": "deltarune",
     "bosses": [
       "Lancer",

@@ -130,6 +130,8 @@ app.whenReady().then(() => {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  // GitHub releases (package.json build.publish): downloads in the background, installs when the app quits
+  if (app.isPackaged) require('electron-updater').autoUpdater.checkForUpdatesAndNotify().catch(e => console.error('update', e.message));
 });
 
 app.on('window-all-closed', () => app.quit());

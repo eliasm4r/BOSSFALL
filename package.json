@@ -18,7 +18,7 @@
       "preload.js",
       "build/icon.png",
       "src/**/*",
-      "node_modules/peerjs/dist/peerjs.min.js"
+      "node_modules/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -30,13 +30,19 @@
       "createDesktopShortcut": true
     },
     "electronDist": "node_modules/electron/dist",
-    "npmRebuild": false
+    "npmRebuild": false,
+    "publish": {
+      "provider": "github",
+      "owner": "eliasm4r",
+      "repo": "BOSSFALL"
+    }
   },
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "peerjs": "^1.5.5"
   },
   "repository": "github:eliasm4r/BOSSFALL",
