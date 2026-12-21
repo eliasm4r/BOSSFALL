@@ -275,6 +275,7 @@ button.big{min-height:58px;font-size:18px;letter-spacing:.04em}
 body:has(.wall)::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,#0b030499 15%,#050505d9 75%)}
 .logo,.home,.setup-btn{position:relative;z-index:1}
 .setup-btn{position:fixed}
+.lang-btn{position:fixed;left:22px;bottom:22px;z-index:5}
 .home{max-width:540px}
 .home .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .home .duo.main{grid-template-columns:1fr auto;margin-top:10px}

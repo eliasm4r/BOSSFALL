@@ -1,14 +1,15 @@
 // Steam Web API, called from the main process (key stays local).
+const { tr } = require('./tr.js');
 const API = 'https://api.steampowered.com';
 
 function needKey(key) {
-  if (!key) throw new Error('Clé Steam API manquante (Réglages → steamcommunity.com/dev/apikey).');
+  if (!key) throw new Error(tr('Clé Steam API manquante (Réglages → steamcommunity.com/dev/apikey).', 'Steam API key missing (Settings → steamcommunity.com/dev/apikey).'));
 }
 
 async function getJson(url, fetchFn) {
   const r = await fetchFn(url);
-  if (r.status === 401 || r.status === 403) throw new Error('Clé Steam API refusée.');
-  if (!r.ok) throw new Error('Steam ne répond pas (' + r.status + ').');
+  if (r.status === 401 || r.status === 403) throw new Error(tr('Clé Steam API refusée.', 'Steam API key refused.'));
+  if (!r.ok) throw new Error(tr('Steam ne répond pas (', 'Steam is not answering (') + r.status + ').');
   return r.json();
 }
 
@@ -21,14 +22,14 @@ async function resolveSteamId(input, key, fetchFn = fetch) {
   if (!vanity) throw new Error('SteamID vide.');
   needKey(key);
   const j = await getJson(`${API}/ISteamUser/ResolveVanityURL/v1/?key=${encodeURIComponent(key)}&vanityurl=${encodeURIComponent(vanity)}`, fetchFn);
-  if (j.response?.success !== 1) throw new Error(`Profil Steam « ${vanity} » introuvable.`);
+  if (j.response?.success !== 1) throw new Error(tr(`Profil Steam « ${vanity} » introuvable.`, `Steam profile “${vanity}” not found.`));
   return j.response.steamid;
 }
 
 async function ownedGames(steamId, key, fetchFn = fetch) {
   needKey(key);
   const j = await getJson(`${API}/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(key)}&steamid=${steamId}&include_played_free_games=1`, fetchFn);
-  if (!j.response?.games) throw new Error('Profil privé : mets « Détails des jeux » en Public dans la confidentialité Steam.');
+  if (!j.response?.games) throw new Error(tr('Profil privé : mets « Détails des jeux » en Public dans la confidentialité Steam.', 'Private profile: set “Game details” to Public in Steam privacy settings.'));
   return j.response.games.map(g => g.appid);
 }
 

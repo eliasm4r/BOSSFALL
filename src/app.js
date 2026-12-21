@@ -47,7 +47,15 @@
     db.forEach((g, i) => { g.hard = base[i].hard.slice(); g.impossible = base[i].impossible.slice(); });
     for (const [k, v] of Object.entries(t || {})) if (typeof v === 'string') applyTier(k, v);
   }
-  const nameOf = pid => room?.players[pid]?.name || 'Joueur';
+  // UI language: settings.lang ('fr' | 'en'), picked from the system language on first run
+  const tr = (fr, en) => (settings.lang === 'en' ? en : fr);
+  const nameOf = pid => room?.players[pid]?.name || tr('Joueur', 'Player');
+  // game.js / net.js errors are French: English versions for the toast
+  const errTr = m => tr(m, m.replace(/ : aucun boss (difficile )?disponible dans les jeux sélectionnés\./, (_, h) => `: no ${h ? 'hard ' : ''}boss available in the selected games.`)
+    .replace('Aucun jeu où chaque joueur a au moins un boss disponible.', 'No game where every player has at least one boss available.')
+    .replace('Salon introuvable. Vérifie le code.', 'Room not found. Check the code.')
+    .replace(/^Connexion impossible \((.*)\)\.$/, 'Cannot connect ($1).')
+    .replace('Pas de réponse du salon.', 'No answer from the room.'));
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   /* ---------- home ---------- */
@@ -56,26 +64,28 @@
     role = myId = room = null;
     built = null;
     useTiers(settings.tiers); // back to my own tiers after a guest session
+    document.documentElement.lang = settings.lang;
     // wall of game covers sliding sideways behind the home screen: 4 rows, each doubled so the loop has no seam
     const pics = db.filter(g => isSteam(g.appid)).map(g => `<img alt="" decoding="async" src="${art(g)}">`);
     const wall = [0, 1, 2, 3].map(r => { const row = pics.slice(r * 12, r * 12 + 12).join(''); return `<div class="wr">${row}${row}</div>`; }).join('');
     $('#app').innerHTML = `<div class="wall" aria-hidden="true">${wall}</div>${LOGO}
       <div class="home">
-        <div class="duo"><div><label for="name">Pseudo</label><input id="name" maxlength="20" value="${esc(settings.name)}"></div>
-          <div><label for="sid">SteamID ou lien de profil Steam</label><input id="sid" value="${esc(settings.steamId)}" placeholder="steamcommunity.com/id/..."></div></div>
-        <div class="duo main"><button class="big" data-act="create">Créer un salon</button><button class="g" data-act="solo">Jouer en solo</button></div>
-        <div class="join"><input id="code" class="code-in" maxlength="4" placeholder="CODE" aria-label="Code du salon"><button data-act="join">Rejoindre</button></div>
-        <button class="g" data-act="opts">Réglages</button>
+        <div class="duo"><div><label for="name">${tr('Pseudo', 'Nickname')}</label><input id="name" maxlength="20" value="${esc(settings.name)}"></div>
+          <div><label for="sid">${tr('SteamID ou lien de profil Steam', 'SteamID or Steam profile link')}</label><input id="sid" value="${esc(settings.steamId)}" placeholder="steamcommunity.com/id/..."></div></div>
+        <div class="duo main"><button class="big" data-act="create">${tr('Créer un salon', 'Create a room')}</button><button class="g" data-act="solo">${tr('Jouer en solo', 'Play solo')}</button></div>
+        <div class="join"><input id="code" class="code-in" maxlength="4" placeholder="CODE" aria-label="${tr('Code du salon', 'Room code')}"><button data-act="join">${tr('Rejoindre', 'Join')}</button></div>
+        <button class="g" data-act="opts">${tr('Réglages', 'Settings')}</button>
         ${err ? `<p style="color:#ff8a96">${esc(err)}</p>` : ''}
       </div>
-      <button class="g setup-btn" data-act="setup">Installer</button>`;
+      <button class="g setup-btn" data-act="setup">${tr('Installer', 'Install')}</button>
+      <button class="g lang-btn" data-act="lang" title="${tr('Passer en anglais', 'Switch to French')}">${tr('EN', 'FR')}</button>`;
   }
 
   function readHome() {
     settings.name = $('#name').value.trim().slice(0, 20);
     settings.steamId = $('#sid').value.trim();
     save();
-    return settings.name || (toast('Choisis un pseudo.'), null);
+    return settings.name || (toast(tr('Choisis un pseudo.', 'Pick a nickname.')), null);
   }
 
   const me = () => ({ name: settings.name, steamId: settings.steamId, excluded: settings.excluded, online: true });
@@ -94,7 +104,7 @@
   async function create(solo) {
     if (!readHome()) return;
     if (solo) { role = 'host'; myId = HOST; room = newRoom('SOLO'); return render(); } // no network at all
-    $('#app').innerHTML = `${LOGO}<p class="dim" style="text-align:center">Création du salon…</p>`;
+    $('#app').innerHTML = `${LOGO}<p class="dim" style="text-align:center">${tr('Création du salon…', 'Creating the room…')}</p>`;
     for (let i = 0; i < 5; i++) {
       const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
       try {
@@ -109,7 +119,7 @@
             if (c.pid) apply(c.pid, m);
           },
           onLeave: c => { if (c.pid && room?.players[c.pid]) { room.players[c.pid].online = false; sync(); } },
-          onError: e => toast('Réseau : ' + e.type),
+          onError: e => toast(tr('Réseau : ', 'Network: ') + e.type),
         });
         role = 'host';
         myId = HOST;
@@ -117,27 +127,27 @@
         return render();
       } catch (e) {
         Net.close();
-        if (e.message !== 'taken') return home('Connexion impossible : ' + (e.type || e.message));
+        if (e.message !== 'taken') return home(tr('Connexion impossible : ', 'Cannot connect: ') + (e.type || e.message));
       }
     }
-    home('Impossible de créer un salon, réessaie.');
+    home(tr('Impossible de créer un salon, réessaie.', 'Could not create a room, try again.'));
   }
 
   async function join() {
     if (!readHome()) return;
     const code = $('#code').value.trim().toUpperCase();
-    if (code.length !== 4) return toast('Le code fait 4 caractères.');
-    $('#app').innerHTML = `${LOGO}<p class="dim" style="text-align:center">Connexion au salon…</p>`;
+    if (code.length !== 4) return toast(tr('Le code fait 4 caractères.', 'The code is 4 characters long.'));
+    $('#app').innerHTML = `${LOGO}<p class="dim" style="text-align:center">${tr('Connexion au salon…', 'Joining the room…')}</p>`;
     try {
       await Net.join(code, {
         onMessage: (_c, m) => { if (m?.t === 'room') { room = m.room; if (room?.tiers && typeof room.tiers === 'object') useTiers(room.tiers); render(); } },
-        onLeave: () => { if (role === 'guest') home('Connexion perdue avec le salon. Rejoins avec le même code pour reprendre ta partie.'); },
+        onLeave: () => { if (role === 'guest') home(tr('Connexion perdue avec le salon. Rejoins avec le même code pour reprendre ta partie.', 'Lost connection to the room. Join again with the same code to resume your game.')); },
       });
       role = 'guest';
       myId = settings.clientId;
       Net.send({ t: 'act', a: 'hello', id: myId, name: settings.name, steamId: settings.steamId, excluded: settings.excluded });
     } catch (e) {
-      home(e.message);
+      home(errTr(e.message));
     }
   }
 
@@ -150,7 +160,7 @@
     const isHost = pid === HOST;
     switch (m.a) {
       case 'hello':
-        p[pid] = { name: String(m.name || 'Joueur').slice(0, 20), steamId: String(m.steamId || '').slice(0, 200), excluded: strList(m.excluded, 5000), online: true };
+        p[pid] = { name: String(m.name || tr('Joueur', 'Player')).slice(0, 20), steamId: String(m.steamId || '').slice(0, 200), excluded: strList(m.excluded, 5000), online: true };
         break;
       case 'excluded':
         if (p[pid]) p[pid].excluded = strList(m.list, 5000);
@@ -178,7 +188,7 @@
           room.raceId++;
         } catch (e) {
           const who = ids.find(id => e.message.startsWith(id + ' '));
-          return toast(who ? e.message.replace(who, nameOf(who)) : e.message, 5000);
+          return toast(errTr(who ? e.message.replace(who, nameOf(who)) : e.message), 5000);
         }
         break;
       }
@@ -225,24 +235,24 @@
     const host = role === 'host';
     if (!$('#lobby')) {
       $('#app').innerHTML = `<div id="lobby">
-        <div class="top bar"><h2>Salon</h2><span class="code">${esc(room.code)}</span><span class="spacer"></span><div class="who" id="who"></div>
-          <button class="g" data-act="opts">Réglages</button><button class="g" data-act="quit">Quitter</button></div>
+        <div class="top bar"><h2>${tr('Salon', 'Room')}</h2><span class="code">${esc(room.code)}</span><span class="spacer"></span><div class="who" id="who"></div>
+          <button class="g" data-act="opts">${tr('Réglages', 'Settings')}</button><button class="g" data-act="quit">${tr('Quitter', 'Leave')}</button></div>
         <div class="tools">
-          <input id="search" placeholder="Chercher un jeu" value="${esc(filter)}">
-          ${host ? `<button class="g" data-act="steam">Jeux communs Steam</button><button class="g" data-act="favs">Favoris</button><button class="g" data-act="custom">+ Jeu perso</button><button class="g" data-act="none">Tout décocher</button>` : ''}
+          <input id="search" placeholder="${tr('Chercher un jeu', 'Search a game')}" value="${esc(filter)}">
+          ${host ? `<button class="g" data-act="steam">${tr('Jeux communs Steam', 'Shared Steam games')}</button><button class="g" data-act="favs">${tr('Favoris', 'Favourites')}</button><button class="g" data-act="custom">${tr('+ Jeu perso', '+ Custom game')}</button><button class="g" data-act="none">${tr('Tout décocher', 'Untick all')}</button>` : ''}
         </div>
         <div class="opts" id="opts">${host ? `
-          <label class="opt">Boss à faire <input id="o-slots" type="number" min="1" max="10" value="${room.opts.slots}"></label>
-          <label class="opt"><input id="o-hard" type="checkbox" ${room.opts.hardOnly ? 'checked' : ''}> Boss difficiles uniquement</label>
-          <label class="opt"><input id="o-same" type="checkbox" ${room.opts.sameGames ? 'checked' : ''}> Mêmes jeux pour tous</label>` : ''}</div>
+          <label class="opt">${tr('Boss à faire', 'Bosses to beat')} <input id="o-slots" type="number" min="1" max="10" value="${room.opts.slots}"></label>
+          <label class="opt"><input id="o-hard" type="checkbox" ${room.opts.hardOnly ? 'checked' : ''}> ${tr('Boss difficiles uniquement', 'Hard bosses only')}</label>
+          <label class="opt"><input id="o-same" type="checkbox" ${room.opts.sameGames ? 'checked' : ''}> ${tr('Mêmes jeux pour tous', 'Same games for everyone')}</label>` : ''}</div>
         <div class="grid" id="grid"></div>
         <div class="foot" id="foot"></div>
       </div>`;
     }
     const p = room.players, o = room.opts;
-    if (!host) $('#opts').innerHTML = `<span class="opt">${plural(o.slots, 'boss')} à faire</span>${o.hardOnly ? '<span class="opt">Boss difficiles uniquement</span>' : ''}<span class="opt">${o.sameGames ? 'Mêmes jeux pour tous' : 'Jeux différents par joueur'}</span>`;
+    if (!host) $('#opts').innerHTML = `<span class="opt">${o.slots} ${tr('boss à faire', o.slots > 1 ? 'bosses to beat' : 'boss to beat')}</span>${o.hardOnly ? `<span class="opt">${tr('Boss difficiles uniquement', 'Hard bosses only')}</span>` : ''}<span class="opt">${o.sameGames ? tr('Mêmes jeux pour tous', 'Same games for everyone') : tr('Jeux différents par joueur', 'Different games per player')}</span>`;
     $('#who').innerHTML = Object.keys(p).map(id =>
-      `<span class="chip ${p[id].online ? 'on' : ''}"><i></i>${esc(p[id].name)}${id === myId ? ' (toi)' : ''}</span>`).join('');
+      `<span class="chip ${p[id].online ? 'on' : ''}"><i></i>${esc(p[id].name)}${id === myId ? tr(' (toi)', ' (you)') : ''}</span>`).join('');
 
     const mine = new Set([...(p[myId]?.excluded || []), ...(p[HOST]?.excluded || [])]);
     const q = filter.toLowerCase();
@@ -253,9 +263,9 @@
       const ex = g.bosses.filter(b => mine.has(g.appid + ':' + b)).length;
       return `<div class="tile ${room.selected.includes(g.appid) ? 'sel' : ''}" ${host ? `data-act="toggle" tabindex="0"` : ''} data-id="${esc(g.appid)}">
         <img src="${art(g)}" alt="" decoding="async">
-        <span class="ex" title="${ex ? esc(plural(ex, 'boss exclu')) : ''}">${g.bosses.length - ex}${ex ? '/' + g.bosses.length : ''} boss</span>
+        <span class="ex" title="${ex ? esc(`${ex} ${tr(ex > 1 ? 'boss exclus' : 'boss exclu', ex > 1 ? 'bosses excluded' : 'boss excluded')}`) : ''}">${g.bosses.length - ex}${ex ? '/' + g.bosses.length : ''} ${tr('boss', 'bosses')}</span>
         <span class="n">${esc(g.name)}</span>
-        <button class="b" data-act="bosses" data-id="${esc(g.appid)}">Boss</button>
+        <button class="b" data-act="bosses" data-id="${esc(g.appid)}">${tr('Boss', 'Bosses')}</button>
       </div>`;
     });
     // Rebuild only the tiles that changed: re-creating all 70+ images on every click made the lobby sluggish.
@@ -268,20 +278,21 @@
 
     const n = room.selected.length, np = Object.values(p).filter(x => x.online).length;
     const nb = room.selected.reduce((t, id) => t + (gameOf(id)?.bosses.filter(b => !mine.has(id + ':' + b)).length || 0), 0);
-    $('#foot').innerHTML = `<span><b>${n}</b> <span class="dim">jeu${n > 1 ? 'x' : ''} choisi${n > 1 ? 's' : ''} · ${nb} boss possible${nb > 1 ? 's' : ''} · ${plural(np, 'joueur')}</span></span><span class="spacer"></span>
-      ${host ? `<button data-act="start" ${n ? '' : 'disabled'}>Lancer la course</button>` : ''}`;
+    $('#foot').innerHTML = `<span><b>${n}</b> <span class="dim">${tr(`jeu${n > 1 ? 'x' : ''} choisi${n > 1 ? 's' : ''} · ${nb} boss possible${nb > 1 ? 's' : ''} · ${plural(np, 'joueur')}`, `game${n > 1 ? 's' : ''} picked · ${nb} possible boss${nb > 1 ? 'es' : ''} · ${plural(np, 'player')}`)}</span></span><span class="spacer"></span>
+      ${host ? `<button data-act="start" ${n ? '' : 'disabled'}>${tr('Lancer la course', 'Start the race')}</button>` : ''}`;
   }
 
   async function steamImport() {
-    if (!settings.steamKey) { toast('Ajoute ta clé Steam API dans Réglages.'); return opts(); }
+    if (!settings.steamKey) { toast(tr('Ajoute ta clé Steam API dans Réglages.', 'Add your Steam API key in Settings.')); return opts(); }
     const withId = Object.values(room.players).filter(x => x.online && x.steamId);
-    if (!withId.length) return toast('Personne n\'a renseigné de SteamID.');
-    toast('Recherche des jeux communs…', 10000);
+    if (!withId.length) return toast(tr('Personne n\'a renseigné de SteamID.', 'Nobody entered a SteamID.'));
+    toast(tr('Recherche des jeux communs…', 'Looking for shared games…'), 10000);
     const r = await api.steamCommon(withId.map(x => x.steamId));
     if (!r.ok) return toast(r.error, 6000);
     const list = allGames().filter(g => r.appids.includes(Number(g.appid))).map(g => g.appid);
     const missing = Object.values(room.players).filter(x => x.online && !x.steamId).map(x => x.name);
-    toast(`${list.length} jeu${list.length > 1 ? 'x' : ''} en commun entre ${plural(withId.length, 'joueur')}${missing.length ? ` (sans SteamID : ${missing.join(', ')})` : ''}.`, 6000);
+    toast(tr(`${list.length} jeu${list.length > 1 ? 'x' : ''} en commun entre ${plural(withId.length, 'joueur')}${missing.length ? ` (sans SteamID : ${missing.join(', ')})` : ''}.`,
+      `${plural(list.length, 'game')} shared by ${plural(withId.length, 'player')}${missing.length ? ` (no SteamID: ${missing.join(', ')})` : ''}.`), 6000);
     act({ a: 'select', list });
   }
 
@@ -290,14 +301,14 @@
   const closeModal = () => { $('#modal').hidden = true; $('#modal').innerHTML = ''; };
 
   function opts() {
-    modal(`<h2>Réglages</h2>
-      <label for="key">Clé Steam Web API (gratuite) — <a href="https://steamcommunity.com/dev/apikey" target="_blank">obtenir une clé</a></label>
+    modal(`<h2>${tr('Réglages', 'Settings')}</h2>
+      <label for="key">${tr('Clé Steam Web API (gratuite)', 'Steam Web API key (free)')} — <a href="https://steamcommunity.com/dev/apikey" target="_blank">${tr('obtenir une clé', 'get a key')}</a></label>
       <input id="key" type="password" value="${esc(settings.steamKey)}" autocomplete="off">
-      <p class="dim">Seul celui qui crée le salon en a besoin. Les profils Steam doivent avoir « Détails des jeux » en Public.</p>
-      <label for="vol">Volume du son</label>
+      <p class="dim">${tr('Seul celui qui crée le salon en a besoin. Les profils Steam doivent avoir « Détails des jeux » en Public.', 'Only the room creator needs one. Steam profiles must have “Game details” set to Public.')}</p>
+      <label for="vol">${tr('Volume du son', 'Sound volume')}</label>
       <input id="vol" type="range" min="0" max="1" step="0.05" value="${settings.volume ?? 1}">
-      <p class="dim">Les règles de la partie (nombre de boss, boss difficiles…) se règlent dans le salon.</p>
-      <div class="row"><span class="spacer"></span><button class="g" data-act="close">Annuler</button><button data-act="saveopts">Enregistrer</button></div>`);
+      <p class="dim">${tr('Les règles de la partie (nombre de boss, boss difficiles…) se règlent dans le salon.', 'Game rules (number of bosses, hard bosses…) are set in the room.')}</p>
+      <div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button><button data-act="saveopts">${tr('Enregistrer', 'Save')}</button></div>`);
   }
 
   // "Installer": everything the mod-driven games need on this PC (mods copied automatically,
@@ -305,13 +316,13 @@
   async function setupModal(note = '') {
     const games = await api.setupStatus();
     const line = it => `<div class="boss"><span class="${it.ok ? 'ok' : 'ko'}">${it.ok ? '✓' : '✗'}</span><span style="flex:1">${esc(it.label)}</span>
-      ${it.ok ? '' : it.steam ? `<button class="g mini" data-act="setsteam" data-id="${esc(it.steam)}">Installer via Steam</button>`
-        : it.url ? `<button class="g mini" data-act="seturl" data-url="${esc(it.url)}">Ouvrir le site</button>` : ''}</div>`;
-    modal(`<h2>Installation</h2>
-      <p class="dim">Ce qu'il faut pour arriver directement devant le boss. Les jeux eux-mêmes s'installent depuis Steam.</p>
+      ${it.ok ? '' : it.steam ? `<button class="g mini" data-act="setsteam" data-id="${esc(it.steam)}">${tr('Installer via Steam', 'Install via Steam')}</button>`
+        : it.url ? `<button class="g mini" data-act="seturl" data-url="${esc(it.url)}">${tr('Ouvrir le site', 'Open the website')}</button>` : ''}</div>`;
+    modal(`<h2>${tr('Installation', 'Setup')}</h2>
+      <p class="dim">${tr('Ce qu\'il faut pour arriver directement devant le boss. Les jeux eux-mêmes s\'installent depuis Steam.', 'What you need to start right in front of the boss. The games themselves install from Steam.')}</p>
       ${games.map(g => `<h3 class="sub">${esc(g.name)}</h3>${g.items.map(line).join('')}`).join('')}
       ${note ? `<p>${esc(note)}</p>` : ''}
-      <div class="row"><span class="spacer"></span><button class="g" data-act="close">Fermer</button><button data-act="setupgo">Tout installer</button></div>`);
+      <div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Fermer', 'Close')}</button><button data-act="setupgo">${tr('Tout installer', 'Install all')}</button></div>`);
   }
 
   function bossesModal(id) {
@@ -319,20 +330,20 @@
     if (!g) return;
     const ex = new Set(settings.excluded), path = settings.paths?.[g.appid], sv = settings.saves?.[g.appid] || {}, gid = esc(g.appid);
     const byHost = new Set(myId !== HOST && room?.players?.[HOST]?.excluded || []); // a guest can't put back what the host took out
-    modal(`<h2>${esc(g.name)}</h2><p class="dim">Coche les boss que tu peux faire. Les autres ne te seront jamais tirés.</p>
-      <div class="row" style="margin:8px 0"><button class="g" data-act="exall" data-id="${gid}">Tout cocher</button><button class="g" data-act="exnone" data-id="${gid}">Tout décocher</button></div>
-      ${g.bosses.map(b => { const k = g.appid + ':' + b, host = byHost.has(k); return `<div class="boss${host ? ' off' : ''}"><label><input type="checkbox" data-ex="${esc(k)}" ${ex.has(k) || host ? '' : 'checked'} ${host ? 'disabled' : ''}><img class="bthumb" data-k="${esc(k)}" src="${esc(imgFor(g, b))}" alt=""> ${esc(b)}${host ? ' <small class="dim">(retiré par l\'hôte)</small>' : ''}</label>
-        <span class="spacer"></span><select class="tier t-${tierOf(g, b)}" data-tier="${esc(g.appid + ':' + b)}" aria-label="Difficulté de ${esc(b)}">${[['normal', 'Normal'], ['hard', 'Difficile'], ['impossible', 'Impossible']].map(([v, l]) => `<option value="${v}" ${tierOf(g, b) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${sv.dir ? `<button class="g mini ${sv.bosses?.[b] ? 'set' : ''}" data-act="picksave" data-id="${gid}" data-boss="${esc(b)}" title="${esc(sv.bosses?.[b] || '')}">${sv.bosses?.[b] ? 'Sauvegarde ✓' : 'Sauvegarde…'}</button>` : ''}</div>`; }).join('')}
-      <h3 class="sub">Lancer ce jeu</h3>
-      <label for="gurl">Lien navigateur (le jeu s'ouvre sur ce site)</label>
+    modal(`<h2>${esc(g.name)}</h2><p class="dim">${tr('Coche les boss que tu peux faire. Les autres ne te seront jamais tirés.', 'Tick the bosses you can do. The others will never be drawn for you.')}</p>
+      <div class="row" style="margin:8px 0"><button class="g" data-act="exall" data-id="${gid}">${tr('Tout cocher', 'Tick all')}</button><button class="g" data-act="exnone" data-id="${gid}">${tr('Tout décocher', 'Untick all')}</button></div>
+      ${g.bosses.map(b => { const k = g.appid + ':' + b, host = byHost.has(k); return `<div class="boss${host ? ' off' : ''}"><label><input type="checkbox" data-ex="${esc(k)}" ${ex.has(k) || host ? '' : 'checked'} ${host ? 'disabled' : ''}><img class="bthumb" data-k="${esc(k)}" src="${esc(imgFor(g, b))}" alt=""> ${esc(b)}${host ? ` <small class="dim">${tr('(retiré par l\'hôte)', '(removed by the host)')}</small>` : ''}</label>
+        <span class="spacer"></span><select class="tier t-${tierOf(g, b)}" data-tier="${esc(g.appid + ':' + b)}" aria-label="${tr('Difficulté de', 'Difficulty of')} ${esc(b)}">${[['normal', 'Normal'], ['hard', tr('Difficile', 'Hard')], ['impossible', 'Impossible']].map(([v, l]) => `<option value="${v}" ${tierOf(g, b) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${sv.dir ? `<button class="g mini ${sv.bosses?.[b] ? 'set' : ''}" data-act="picksave" data-id="${gid}" data-boss="${esc(b)}" title="${esc(sv.bosses?.[b] || '')}">${sv.bosses?.[b] ? tr('Sauvegarde ✓', 'Save ✓') : tr('Sauvegarde…', 'Save…')}</button>` : ''}</div>`; }).join('')}
+      <h3 class="sub">${tr('Lancer ce jeu', 'Launching this game')}</h3>
+      <label for="gurl">${tr('Lien navigateur (le jeu s\'ouvre sur ce site)', 'Browser link (the game opens on this website)')}</label>
       <input id="gurl" data-id="${gid}" placeholder="https://..." value="${esc(settings.urls?.[g.appid] || '')}">
-      <label>Ou un programme sur ce PC (ex. Recomp Launcher)</label>
-      <div class="row"><span class="dim path">${path ? esc(path) : 'Aucun : Steam par défaut'}</span><span class="spacer"></span>
-        <button class="g" data-act="pickexe" data-id="${gid}">Choisir…</button>${path ? `<button class="g" data-act="rmexe" data-id="${gid}">Retirer</button>` : ''}</div>
-      <h3 class="sub">Démarrer devant le boss</h3>
-      <p class="dim">Choisis le dossier de sauvegarde du jeu, puis une sauvegarde faite juste devant chaque boss. Au lancement, BOSSFALL copie tes sauvegardes actuelles de côté (les 5 dernières sont gardées) et installe celle du boss. Ferme le jeu avant de cliquer sur Jouer.</p>
-      <div class="row"><span class="dim path">${sv.dir ? esc(sv.dir) : 'Aucun dossier'}</span><span class="spacer"></span>
-        <button class="g" data-act="pickdir" data-id="${gid}">Dossier…</button>${sv.dir ? `<button class="g" data-act="rmdir" data-id="${gid}">Retirer</button>` : ''}</div>
+      <label>${tr('Ou un programme sur ce PC (ex. Recomp Launcher)', 'Or a program on this PC (e.g. Recomp Launcher)')}</label>
+      <div class="row"><span class="dim path">${path ? esc(path) : tr('Aucun : Steam par défaut', 'None: Steam by default')}</span><span class="spacer"></span>
+        <button class="g" data-act="pickexe" data-id="${gid}">${tr('Choisir…', 'Browse…')}</button>${path ? `<button class="g" data-act="rmexe" data-id="${gid}">${tr('Retirer', 'Remove')}</button>` : ''}</div>
+      <h3 class="sub">${tr('Démarrer devant le boss', 'Start in front of the boss')}</h3>
+      <p class="dim">${tr('Choisis le dossier de sauvegarde du jeu, puis une sauvegarde faite juste devant chaque boss. Au lancement, BOSSFALL copie tes sauvegardes actuelles de côté (les 5 dernières sont gardées) et installe celle du boss. Ferme le jeu avant de cliquer sur Jouer.', 'Pick the game\'s save folder, then a save made right in front of each boss. On launch, BOSSFALL sets your current saves aside (the last 5 are kept) and puts the boss save in place. Close the game before clicking Play.')}</p>
+      <div class="row"><span class="dim path">${sv.dir ? esc(sv.dir) : tr('Aucun dossier', 'No folder')}</span><span class="spacer"></span>
+        <button class="g" data-act="pickdir" data-id="${gid}">${tr('Dossier…', 'Folder…')}</button>${sv.dir ? `<button class="g" data-act="rmdir" data-id="${gid}">${tr('Retirer', 'Remove')}</button>` : ''}</div>
       <div class="row" style="margin-top:14px"><span class="spacer"></span><button data-act="close">OK</button></div>`);
   }
 
@@ -345,28 +356,28 @@
   }
 
   function customModal() {
-    modal(`<h2>Jeu perso</h2>
-      <label for="cname">Nom du jeu</label><input id="cname" maxlength="60">
-      <label for="cboss">Boss (un par ligne)</label><textarea id="cboss"></textarea>
-      <label for="cimg">Images des boss (facultatif : un lien https par ligne, dans le même ordre que les boss)</label><textarea id="cimg" placeholder="https://..."></textarea>
-      <label for="capp">AppID Steam (facultatif, pour le lancer)</label><input id="capp" inputmode="numeric">
-      <label for="cplay">Lien direct https (facultatif, remplace Steam)</label><input id="cplay" placeholder="https://...">
-      <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="g" data-act="close">Annuler</button><button data-act="savecustom">Ajouter</button></div>`);
+    modal(`<h2>${tr('Jeu perso', 'Custom game')}</h2>
+      <label for="cname">${tr('Nom du jeu', 'Game name')}</label><input id="cname" maxlength="60">
+      <label for="cboss">${tr('Boss (un par ligne)', 'Bosses (one per line)')}</label><textarea id="cboss"></textarea>
+      <label for="cimg">${tr('Images des boss (facultatif : un lien https par ligne, dans le même ordre que les boss)', 'Boss pictures (optional: one https link per line, in the same order as the bosses)')}</label><textarea id="cimg" placeholder="https://..."></textarea>
+      <label for="capp">${tr('AppID Steam (facultatif, pour le lancer)', 'Steam AppID (optional, to launch it)')}</label><input id="capp" inputmode="numeric">
+      <label for="cplay">${tr('Lien direct https (facultatif, remplace Steam)', 'Direct https link (optional, replaces Steam)')}</label><input id="cplay" placeholder="https://...">
+      <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button><button data-act="savecustom">${tr('Ajouter', 'Add')}</button></div>`);
   }
 
   function saveCustom() {
     const name = $('#cname').value.trim();
     const bosses = [...new Set($('#cboss').value.split('\n').map(s => s.trim()).filter(Boolean))];
     const app = $('#capp').value.trim(), play = $('#cplay').value.trim();
-    if (!name || !bosses.length) return toast('Il faut un nom et au moins un boss.');
-    if (app && !isSteam(app)) return toast('L\'AppID Steam est un nombre.');
-    if (play && !/^https:\/\//.test(play)) return toast('Le lien doit commencer par https://');
+    if (!name || !bosses.length) return toast(tr('Il faut un nom et au moins un boss.', 'A name and at least one boss are needed.'));
+    if (app && !isSteam(app)) return toast(tr('L\'AppID Steam est un nombre.', 'The Steam AppID is a number.'));
+    if (play && !/^https:\/\//.test(play)) return toast(tr('Le lien doit commencer par https://', 'The link must start with https://'));
     const g = { appid: app ? Number(app) : 'c' + Date.now(), name, wiki: '', bosses, custom: true };
     if (play) g.play = play;
     const pics = $('#cimg').value.split('\n').map(s => s.trim());
-    if (pics.some(u => u && !/^https:\/\//.test(u))) return toast('Les liens d\'image doivent commencer par https://');
+    if (pics.some(u => u && !/^https:\/\//.test(u))) return toast(tr('Les liens d\'image doivent commencer par https://', 'Picture links must start with https://'));
     bosses.forEach((b, i) => { if (pics[i]) (g.img ||= {})[b] = pics[i]; });
-    if (allGames().some(x => String(x.appid) === String(g.appid))) return toast('Ce jeu est déjà dans la liste.');
+    if (allGames().some(x => String(x.appid) === String(g.appid))) return toast(tr('Ce jeu est déjà dans la liste.', 'This game is already in the list.'));
     settings.custom = (settings.custom || []).concat(g);
     save();
     room.custom = settings.custom;
@@ -509,11 +520,11 @@
       built = room.raceId;
       shown = {};
       closeModal();
-      $('#app').innerHTML = `<div id="race"><div class="top"><h2>BOSSFALL</h2><span class="code">${esc(room.code)}</span><span class="spacer"></span><button class="g" data-act="quit">Quitter</button></div>
+      $('#app').innerHTML = `<div id="race"><div class="top"><h2>BOSSFALL</h2><span class="code">${esc(room.code)}</span><span class="spacer"></span><button class="g" data-act="quit">${tr('Quitter', 'Leave')}</button></div>
         ${inRace ? `<section class="player" id="me" data-pid="${esc(myId)}"><div class="head"><b>${esc(nameOf(myId))}</b><span class="sc"></span><div class="prog"></div></div>
           <div class="cards" style="--n:${r.n || 5}">${cardsHtml(true, r.n || 5)}</div>
-          <div class="btns"><button data-act="play">Jouer</button><button class="g" data-act="win">Réussi</button><button class="g" data-act="lose">Raté</button></div></section>`
-          : '<p class="dim" style="text-align:center">Course en cours : tu regardes.</p>'}
+          <div class="btns"><button data-act="play">${tr('Jouer', 'Play')}</button><button class="g" data-act="win">${tr('Réussi', 'Beaten')}</button><button class="g" data-act="lose">${tr('Raté', 'Failed')}</button></div></section>`
+          : `<p class="dim" style="text-align:center">${tr('Course en cours : tu regardes.', 'Race in progress: you are watching.')}</p>`}
         <div class="others">${others.map(pid => `<section class="player him" data-pid="${esc(pid)}"><div class="head"><b>${esc(nameOf(pid))}</b><span class="sc"></span><div class="prog"></div></div><div class="cards" style="--n:${r.n || 5}">${cardsHtml(false, r.n || 5)}</div></section>`).join('')}</div>
       </div>`;
       // warm boss pictures of the 5 drawn games so the roll shows real faces
@@ -529,7 +540,7 @@
       const sec = [...document.querySelectorAll('section[data-pid]')].find(s => s.dataset.pid === pid);
       if (!sec) continue;
       const off = room.players[pid] && !room.players[pid].online;
-      sec.querySelector('.sc').textContent = `${pl.index}/${r.n || 5}${pl.fails ? ` · ${plural(pl.fails, 'raté')}` : ''}${off ? ' · déconnecté' : ''}`;
+      sec.querySelector('.sc').textContent = `${pl.index}/${r.n || 5}${pl.fails ? ` · ${plural(pl.fails, tr('raté', 'fail'))}` : ''}${off ? tr(' · déconnecté', ' · offline') : ''}`;
       sec.querySelector('.prog').innerHTML = Array.from({ length: r.n || 5 }, (_, i) => `<i class="${i < pl.index ? 'ok' : i === pl.index && !r.winner ? 'now' : ''}"></i>`).join('');
       const first = !shown[pid], mine = pid === myId;
       // a failed boss restarts the run: the fail counter went up, every reel spins again
@@ -557,9 +568,9 @@
       setTimeout(() => {
         if (!room?.race?.winner || $('.win')) return;
         if (won) Sfx.win();
-        $('#app').insertAdjacentHTML('beforeend', `<div class="win"><div><h1>${won ? 'Victoire' : esc(nameOf(r.winner))}</h1>
-          <p>${won ? `Tu as tombé tes ${r.n || 5} boss en premier.` : `a tombé ses ${r.n || 5} boss en premier.`}</p>
-          ${role === 'host' ? '<button data-act="lobby">Nouvelle partie</button>' : ''}</div></div>`);
+        $('#app').insertAdjacentHTML('beforeend', `<div class="win"><div><h1>${won ? tr('Victoire', 'Victory') : esc(nameOf(r.winner))}</h1>
+          <p>${won ? tr(`Tu as tombé tes ${r.n || 5} boss en premier.`, `You beat your ${r.n || 5} bosses first.`) : tr(`a tombé ses ${r.n || 5} boss en premier.`, `beat their ${r.n || 5} bosses first.`)}</p>
+          ${role === 'host' ? `<button data-act="lobby">${tr('Nouvelle partie', 'New game')}</button>` : ''}</div></div>`);
       }, 900);
     }
   }
@@ -574,8 +585,8 @@
       const r = await api.bossResult(b.appid, b.name);
       if (!r) return;
       clearInterval(watching);
-      if (r === 'won') { Sfx.ok(); act({ a: 'win' }); toast(`${b.name} vaincu : validé automatiquement.`, 5000); }
-      else { act({ a: 'lose' }); toast(`Perdu contre ${b.name} : raté, tout recommence.`, 5000); }
+      if (r === 'won') { Sfx.ok(); act({ a: 'win' }); toast(tr(`${b.name} vaincu : validé automatiquement.`, `${b.name} beaten: validated automatically.`), 5000); }
+      else { act({ a: 'lose' }); toast(tr(`Perdu contre ${b.name} : raté, tout recommence.`, `Lost to ${b.name}: failed, everything restarts.`), 5000); }
     }, 2000);
   }
 
@@ -583,9 +594,9 @@
   const gearList = lines => `<ul class="gear">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
   const chooseLoadout = (boss, choices) => new Promise(res => {
     loadoutPick = res;
-    modal(`<h2>Choisis ton stuff</h2><p class="dim">Contre ${esc(boss)}. Arme libre, le reste est tiré au sort.</p>
-      ${choices.map((c, i) => `<h3 class="sub">Stuff ${i + 1}</h3>${gearList(c)}<div class="row"><span class="spacer"></span><button class="mini" data-act="pickloadout" data-i="${i}">Prendre le stuff ${i + 1}</button></div>`).join('')}
-      <div class="row"><span class="spacer"></span><button class="g" data-act="close">Annuler</button></div>`);
+    modal(`<h2>${tr('Choisis ton stuff', 'Pick your gear')}</h2><p class="dim">${tr(`Contre ${esc(boss)}. Arme libre, le reste est tiré au sort.`, `Against ${esc(boss)}. Any weapon, the rest is drawn at random.`)}</p>
+      ${choices.map((c, i) => `<h3 class="sub">${tr('Stuff', 'Gear')} ${i + 1}</h3>${gearList(c)}<div class="row"><span class="spacer"></span><button class="mini" data-act="pickloadout" data-i="${i}">${tr(`Prendre le stuff ${i + 1}`, `Take gear ${i + 1}`)}</button></div>`).join('')}
+      <div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button></div>`);
   });
 
   // Launch order: my own link for this game > boss/game link from the list > my program > Steam.
@@ -594,7 +605,7 @@
     if (!p || p.index >= (room.race.n || 5)) return;
     const b = p.slots[p.index], g = gameOf(b.appid);
     const pr = await api.prepareBoss(b.appid, b.name);
-    if (!pr.ok) return toast(pr.error + ' — jeu non lancé.', 7000);
+    if (!pr.ok) return toast(pr.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     let gear = null;
     if (pr.choices) { // pick 1 of the gear sets drawn (MH World), then launch; it stays on screen to equip
       const i = await chooseLoadout(b.name, pr.choices);
@@ -603,14 +614,14 @@
     }
     // a mod-driven game may need its own launcher (Terraria -> tModLoader)
     const target = pr.launch || settings.urls?.[b.appid] || g?.links?.[b.name] || g?.play || settings.paths?.[b.appid] || (isSteam(b.appid) ? b.appid : null);
-    if (!target) return toast('Aucun lanceur : règle-le via le bouton « Boss » du jeu dans le salon.', 5000);
+    if (!target) return toast(tr('Aucun lanceur : règle-le via le bouton « Boss » du jeu dans le salon.', 'No launcher: set one with the game\'s “Bosses” button in the room.'), 5000);
     const s = await api.applySave(b.appid, b.name);
-    if (!s.ok) return toast(s.error + ' — jeu non lancé, rien n\'a été modifié.', 7000);
-    if (!pr.started) api.launch(target).catch(() => toast('Impossible de lancer le jeu.'));
+    if (!s.ok) return toast(s.error + tr(' — jeu non lancé, rien n\'a été modifié.', ' — game not launched, nothing was changed.'), 7000);
+    if (!pr.started) api.launch(target).catch(() => toast(tr('Impossible de lancer le jeu.', 'Could not launch the game.')));
     if (pr.msg && !pr.manual) watchBoss(b);
-    if (gear) return modal(`<h2>À équiper contre ${esc(b.name)}</h2>${gearList(gear)}<p class="dim">Avec l'arme de ton choix. Valide le boss à la main une fois battu.</p>
+    if (gear) return modal(`<h2>${tr('À équiper contre', 'Equip against')} ${esc(b.name)}</h2>${gearList(gear)}<p class="dim">${tr('Avec l\'arme de ton choix. Valide le boss à la main une fois battu.', 'With the weapon of your choice. Validate the boss by hand once beaten.')}</p>
       <div class="row"><span class="spacer"></span><button data-act="close">OK</button></div>`);
-    toast(pr.msg || (s.used ? `Sauvegarde devant ${b.name} installée. Lancement…` : `Lancement de ${g?.name || b.game}…`), pr.msg ? 8000 : 4000);
+    toast(pr.msg || (s.used ? tr(`Sauvegarde devant ${b.name} installée. Lancement…`, `Save in front of ${b.name} in place. Launching…`) : tr(`Lancement de ${g?.name || b.game}…`, `Launching ${g?.name || b.game}…`)), pr.msg ? 8000 : 4000);
   }
 
   /* ---------- events ---------- */
@@ -624,17 +635,18 @@
       case 'join': return join();
       case 'opts': return opts();
       case 'setup': return setupModal();
-      case 'setsteam': api.launch(el.dataset.id).catch(() => {}); return toast('Steam va proposer l\'installation. Reviens ici ensuite.', 5000);
+      case 'lang': settings.lang = settings.lang === 'en' ? 'fr' : 'en'; save(); return home();
+      case 'setsteam': api.launch(el.dataset.id).catch(() => {}); return toast(tr('Steam va proposer l\'installation. Reviens ici ensuite.', 'Steam will offer to install it. Come back here afterwards.'), 5000);
       case 'seturl': api.launch(el.dataset.url).catch(() => {}); return;
       case 'setupgo': {
         const errors = await api.setupInstall();
         // what can't be copied: open Steam / the site for it
         for (const g of await api.setupStatus()) for (const it of g.items) if (!it.ok && (it.steam || it.url)) api.launch(it.steam || it.url).catch(() => {});
-        return setupModal(errors.length ? errors.join(' · ') : 'Installé. Si Steam ou un site s\'est ouvert, termine l\'installation là-bas puis rouvre cette fenêtre.');
+        return setupModal(errors.length ? errors.join(' · ') : tr('Installé. Si Steam ou un site s\'est ouvert, termine l\'installation là-bas puis rouvre cette fenêtre.', 'Installed. If Steam or a website opened, finish the install there, then reopen this window.'));
       }
       case 'pickloadout': { const r = loadoutPick; loadoutPick = null; closeModal(); render(); return r?.(+el.dataset.i); }
       case 'close': loadoutPick?.(null); loadoutPick = null; closeModal(); return render();
-      case 'saveopts': settings.steamKey = $('#key').value.trim(); save(); closeModal(); return toast('Réglages enregistrés.');
+      case 'saveopts': settings.steamKey = $('#key').value.trim(); save(); closeModal(); return toast(tr('Réglages enregistrés.', 'Settings saved.'));
       case 'quit': return home();
       case 'toggle': return act({ a: 'toggle', id: raw });
       case 'bosses': e.stopPropagation(); return bossesModal(id);
@@ -692,10 +704,10 @@
     if (e.target.id === 'vol') { settings.volume = +e.target.value; Sfx.setVolume(settings.volume); Sfx.stop(); return save(); }
     if (e.target.id === 'gurl') {
       const v = e.target.value.trim(), gid = gameOf(e.target.dataset.id)?.appid;
-      if (v && !/^https:\/\//.test(v)) return toast('Le lien doit commencer par https://');
+      if (v && !/^https:\/\//.test(v)) return toast(tr('Le lien doit commencer par https://', 'The link must start with https://'));
       if (v) settings.urls[gid] = v; else delete settings.urls[gid];
       save();
-      toast('Lien enregistré.');
+      toast(tr('Lien enregistré.', 'Link saved.'));
     }
   });
 
@@ -738,6 +750,7 @@
     settings.urls ||= {};
     settings.saves ||= {};
     settings.tiers ||= {};
+    if (!settings.lang) { settings.lang = navigator.language.startsWith('fr') ? 'fr' : 'en'; save(); }
     base = db.map(g => ({ hard: (g.hard || []).slice(), impossible: (g.impossible || []).slice() }));
     useTiers(settings.tiers);
     Sfx.setVolume(settings.volume ?? 1);

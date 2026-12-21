@@ -29,9 +29,9 @@ game, and BOSSFALL sees the win or the death by itself.
 </div>
 
 > [!NOTE]
-> **Early version, in French.** The app's interface is in French. Any game can be raced with manual validation;
-> the fully automatic launch (in front of the boss, random gear, win/death detected) exists for a handful of games
-> so far, listed [below](#supported-games). Each of those needs its own small mod, so new games are added one by one.
+> **Early version.** The app speaks English and French (it follows your Windows language, the **FR / EN** button
+> switches). Only the games [listed below](#supported-games) are offered for now: each needs its own small mod, so
+> new games are added one by one. Once installed, BOSSFALL updates itself from the GitHub releases.
 
 ## Highlights
 
@@ -49,7 +49,7 @@ game, and BOSSFALL sees the win or the death by itself.
 <td><b>🔥 Hard and impossible bosses</b><br>Tag bosses by difficulty, race the hard ones only, and enjoy the summon when an impossible one comes up.</td>
 </tr>
 <tr>
-<td><b>📚 68 games, about 700 bosses</b><br>With a picture for each boss. Add your own games too.</td>
+<td><b>📚 10 games, about 150 bosses</b><br>With a picture for each boss. Add your own games too.</td>
 <td><b>🗂️ Knows your library</b><br>Reads your Steam library to tick the games you own and find where they are installed.</td>
 </tr>
 </table>
@@ -60,14 +60,15 @@ game, and BOSSFALL sees the win or the death by itself.
 
 1. Download **`BOSSFALL-Setup.exe`** from the [latest release](https://github.com/eliasm4r/BOSSFALL/releases/latest).
 2. Double-click it. BOSSFALL installs itself and opens; a shortcut is put on the desktop.
-3. Type your name, then **Jouer en solo**, **Créer un salon** (give the code to your friends) or **Rejoindre**.
-4. In **Réglages** (settings), press **Tout installer** once: it puts the BOSSFALL mods in the supported games it finds.
+3. Type your name, then **Play solo**, **Create a room** (give the code to your friends) or **Join**.
+4. Press **Install** (bottom right of the home screen), then **Install all** once: it puts the BOSSFALL mods in the
+   supported games it finds.
 
 > [!TIP]
 > **Windows says it "protected your PC"?** BOSSFALL is not signed: click *More info*, then *Run anyway*.
 >
 > **A game is not found?** Games are found in your Steam libraries. For a game installed elsewhere (Epic, GOG, another
-> folder), open its **Boss** window and pick its program with **Choisir…**.
+> folder), open its **Bosses** window and pick its program with **Browse…**.
 
 <details>
 <summary><b>Where things go, and how to remove them</b></summary>
@@ -94,15 +95,16 @@ the rest of the time the games play as usual.
 
 ## How a race works
 
-- Everyone in the room races the same games by default (**Mêmes jeux pour tous**), each with their own bosses.
-- Bosses are fought in order. **Réussi** moves you to the next one; **Raté** starts **everything** again, with new bosses.
+- Everyone in the room races the same games by default (**Same games for everyone**), each with their own bosses.
+- Bosses are fought in order. **Beaten** moves you to the next one; **Failed** starts **everything** again, with new bosses.
 - The first player to clear the whole run wins.
-- Open a game's **Boss** window to untick the bosses you cannot do yet (the host's choices apply to the whole room)
+- Open a game's **Bosses** window to untick the bosses you cannot do yet (the host's choices apply to the whole room)
   and to set each boss as normal, hard or impossible.
 
 ## Supported games
 
-Every game in the list can be raced: you play the boss yourself and press **Réussi** or **Raté**. These games go further:
+These are the games BOSSFALL offers today. You can also add your own game (**+ Custom game**): you play the boss
+yourself and press **Beaten** or **Failed**.
 
 | Game | In front of the boss | Random gear | Result detected |
 |---|:-:|:-:|:-:|

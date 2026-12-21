@@ -1,10 +1,11 @@
 // "Start in front of the boss": swap in a save the player prepared, after backing up the real one.
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('./tr.js');
 
 function applySave(gameDir, saveFile, backupRoot, keep = 5) {
-  if (!gameDir || !fs.existsSync(gameDir) || !fs.statSync(gameDir).isDirectory()) throw new Error('Dossier de sauvegarde du jeu introuvable : ' + gameDir);
-  if (!saveFile || !fs.existsSync(saveFile) || !fs.statSync(saveFile).isFile()) throw new Error('Sauvegarde du boss introuvable : ' + saveFile);
+  if (!gameDir || !fs.existsSync(gameDir) || !fs.statSync(gameDir).isDirectory()) throw new Error(tr('Dossier de sauvegarde du jeu introuvable : ', 'Game save folder not found: ') + gameDir);
+  if (!saveFile || !fs.existsSync(saveFile) || !fs.statSync(saveFile).isFile()) throw new Error(tr('Sauvegarde du boss introuvable : ', 'Boss save not found: ') + saveFile);
 
   // Backup first: never overwrite real progress without a copy.
   fs.mkdirSync(backupRoot, { recursive: true });

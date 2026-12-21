@@ -6,16 +6,18 @@ const { prepareBoss, bossResult, exeOf, setupStatus, setupInstall } = require('.
 const { execFileSync, execFile } = require('child_process');
 const { bossImage } = require('./src/wiki.js');
 const { applySave } = require('./src/saves.js');
+const { setLang, tr } = require('./src/tr.js');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const file = name => path.join(app.getPath('userData'), name);
 const readJson = (name, def) => { try { return JSON.parse(fs.readFileSync(file(name), 'utf8')); } catch { return def; } };
 const writeJson = (name, v) => fs.writeFileSync(file(name), JSON.stringify(v, null, 1));
+setLang(readJson('settings.json', {}).lang);
 
 ipcMain.handle('db:get', () => require('./src/bosses.json'));
 ipcMain.handle('settings:get', () => readJson('settings.json', {}));
-ipcMain.handle('settings:save', (_, s) => { writeJson('settings.json', s); return true; });
+ipcMain.handle('settings:save', (_, s) => { writeJson('settings.json', s); setLang(s?.lang); return true; });
 
 // Returns appids owned by every given profile. Errors become readable messages.
 ipcMain.handle('steam:common', async (_, ids) => {
@@ -68,17 +70,18 @@ ipcMain.handle('launch', async (_, target) => {
     if (err) throw new Error(err);
     return;
   }
-  throw new Error('Lien refusé');
+  throw new Error(tr('Lien refusé', 'Link refused'));
 });
 
-const PICK = {
-  exe: { title: 'Programme pour lancer ce jeu', properties: ['openFile'], filters: [{ name: 'Programmes', extensions: ['exe', 'lnk', 'bat', 'url'] }, { name: 'Tous', extensions: ['*'] }] },
-  folder: { title: 'Dossier de sauvegarde du jeu', properties: ['openDirectory'] },
-  save: { title: 'Sauvegarde placée devant ce boss', properties: ['openFile'] },
-};
+const PICK = () => ({
+  exe: { title: tr('Programme pour lancer ce jeu', 'Program to launch this game'), properties: ['openFile'], filters: [{ name: tr('Programmes', 'Programs'), extensions: ['exe', 'lnk', 'bat', 'url'] }, { name: tr('Tous', 'All'), extensions: ['*'] }] },
+  folder: { title: tr('Dossier de sauvegarde du jeu', 'Game save folder'), properties: ['openDirectory'] },
+  save: { title: tr('Sauvegarde placée devant ce boss', 'Save made in front of this boss'), properties: ['openFile'] },
+});
 ipcMain.handle('pick', async (e, kind) => {
-  if (!PICK[kind]) return null;
-  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), PICK[kind]);
+  const opt = PICK()[kind];
+  if (!opt) return null;
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), opt);
   return r.canceled ? null : r.filePaths[0];
 });
 
