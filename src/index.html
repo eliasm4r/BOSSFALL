@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src https: wss:">
+<title>BOSSFALL</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cormorant+Garamond:wght@300;400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- living-flame distortion used by the aura of hard bosses -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="flame" x="-30%" y="-30%" width="160%" height="160%">
+    <!-- static on purpose: animating the noise re-rendered every flame on the CPU each frame; the CSS blaze animation moves it instead -->
+    <feTurbulence type="fractalNoise" baseFrequency="0.018 0.055" numOctaves="2" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<main id="app"></main>
+<div id="modal" hidden></div>
+<div id="toast" aria-live="polite"></div>
+<script src="../node_modules/peerjs/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+<script src="sfx.js"></script>
+<script src="summon-fx.js"></script>
+<script src="net.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

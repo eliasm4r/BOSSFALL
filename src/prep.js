@@ -1,0 +1,354 @@
+// "Start in front of the boss" for games driven by a mod. Per game:
+//  - install(): put our mod in place (also used by the "Installer" button),
+//  - prepare(boss): install, then tell the mod which boss to set up,
+//  - result(boss): 'won' / 'lost' once the mod reported the fight, else null.
+// ctx = { gameDir(appid) -> folder or null, docs: the user's Documents folder, modsSrc: our shipped mods }.
+const fs = require('fs');
+const path = require('path');
+
+// fs.cpSync copies nothing out of app.asar (packaged app), so folders are walked here.
+function copyTree(src, dst, keep = () => true) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name), d = path.join(dst, e.name);
+    if (!keep(s)) continue;
+    if (e.isDirectory()) copyTree(s, d, keep); else fs.copyFileSync(s, d);
+  }
+}
+
+// The request only counts for a game launched from BOSSFALL: past this delay, a normal launch stays normal.
+const VALID_S = 15 * 60;
+const request = boss => JSON.stringify({ boss, until: Math.floor(Date.now() / 1000) + VALID_S });
+
+// Reads {"done": boss} / {"lost": boss} from a file the mod wrote, and consumes it.
+function readResult(file, boss) {
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const r = j.done === boss ? 'won' : j.lost === boss ? 'lost' : null;
+    if (r) fs.rmSync(file);
+    return r;
+  } catch { return null; }
+}
+
+const isaac = {
+  name: 'The Binding of Isaac',
+  exe: 'isaac-ng.exe', // closed by the app once the fight is over
+  dir(ctx) {
+    const d = ctx.gameDir('250900');
+    if (!d || !fs.existsSync(path.join(d, 'mods'))) throw new Error('Dossier d\'Isaac introuvable : choisis isaac-ng.exe via le bouton « Boss » du jeu.');
+    return d;
+  },
+  status(ctx) {
+    let d = null;
+    try { d = this.dir(ctx); } catch {}
+    return [
+      { label: 'Jeu trouvé', ok: !!d },
+      { label: 'Mod BOSSFALL', ok: !!d && fs.existsSync(path.join(d, 'mods', 'bossfall', 'main.lua')), auto: true },
+      { label: 'REPENTOGON (persos tainted)', ok: !!d && fs.existsSync(path.join(d, 'Repentogon')), url: 'https://repentogon.com/' },
+    ];
+  },
+  install(ctx) {
+    copyTree(path.join(ctx.modsSrc, 'isaac'), path.join(this.dir(ctx), 'mods', 'bossfall'));
+  },
+  prepare(ctx, boss) {
+    this.install(ctx);
+    // Isaac reads a mod's data from data/<directory in metadata.xml>/saveN.dat, N = the save slot in use.
+    const dataDir = path.join(this.dir(ctx), 'data', 'bossfall');
+    fs.mkdirSync(dataDir, { recursive: true });
+    for (const n of [1, 2, 3]) fs.writeFileSync(path.join(dataDir, `save${n}.dat`), request(boss));
+    return { msg: `Lance une NOUVELLE partie : tu arriveras devant ${boss} avec des objets aléatoires.` };
+  },
+  result(ctx, boss) {
+    let d;
+    try { d = this.dir(ctx); } catch { return null; }
+    let res = null;
+    for (const n of [1, 2, 3]) res = readResult(path.join(d, 'data', 'bossfall', `save${n}.dat`), boss) || res;
+    return res;
+  },
+};
+
+// Keybinds of tModLoader: the player's own Terraria binds, and ZQSD instead of WASD on an AZERTY keyboard.
+// Rewritten before every launch: on some PCs the game can't save its settings (OneDrive / protected Documents).
+// Numbers keep their exact text (0.0 stays 0.0): tModLoader crashes reading an int where it expects a float.
+const readJson = f => {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8'), (k, v, c) => (typeof v === 'number' && c?.source ? '\u0001' + c.source : v)); } catch { return null; }
+};
+const writeJson = (f, j) => fs.writeFileSync(f, JSON.stringify(j, null, 2).replace(/"\\u0001([^"]*)"/g, '$1'));
+const KB = ['Mouse And Keyboard', 'Mouse And Keyboard UI'];
+function syncKeys(vanillaFile, tmlFile, azerty) {
+  const tml = readJson(tmlFile), van = readJson(vanillaFile);
+  if (!tml) return; // first launch: the game writes its defaults, we fix them next time
+  for (const [name, prof] of Object.entries(tml)) {
+    for (const mode of KB) {
+      const binds = prof?.[mode];
+      if (!binds || typeof binds !== 'object') continue;
+      const mine = van?.[name]?.[mode];
+      if (mine) for (const k of Object.keys(binds)) if (Array.isArray(mine[k])) binds[k] = mine[k];
+      if (azerty) {
+        const swap = (k, from, to) => { if (Array.isArray(binds[k])) binds[k] = binds[k].map(x => (x === from ? to : x)); };
+        swap('Up', 'W', 'Z'); swap('Left', 'A', 'Q');
+      }
+    }
+  }
+  if (van?.['Selected Profile']) tml['Selected Profile'] = van['Selected Profile'];
+  writeJson(tmlFile, tml);
+}
+
+// Terraria runs through tModLoader (free on Steam for Terraria owners): its saves are separate from vanilla's.
+const TML = '1281930';
+const terraria = {
+  name: 'Terraria (tModLoader)',
+  save: ctx => path.join(ctx.docs, 'My Games', 'Terraria', 'tModLoader'),
+  status(ctx) {
+    const mods = path.join(this.save(ctx), 'Mods');
+    return [
+      { label: 'tModLoader installé', ok: !!ctx.gameDir(TML), steam: TML },
+      { label: 'Mod BOSSFALL', ok: fs.existsSync(path.join(mods, 'BossFall.tmod')) && this.enabled(ctx).includes('BossFall'), auto: true },
+    ];
+  },
+  enabled(ctx) {
+    try { return JSON.parse(fs.readFileSync(path.join(this.save(ctx), 'Mods', 'enabled.json'), 'utf8')); } catch { return []; }
+  },
+  install(ctx) {
+    const mods = path.join(this.save(ctx), 'Mods');
+    fs.mkdirSync(mods, { recursive: true });
+    fs.copyFileSync(path.join(ctx.modsSrc, 'terraria', 'BossFall.tmod'), path.join(mods, 'BossFall.tmod'));
+    const on = this.enabled(ctx); // keep the player's other mods enabled
+    if (!on.includes('BossFall')) fs.writeFileSync(path.join(mods, 'enabled.json'), JSON.stringify([...on, 'BossFall'], null, 2));
+  },
+  prepare(ctx, boss) {
+    if (!ctx.gameDir(TML)) throw new Error('tModLoader n\'est pas installé : clique sur « Installer » en bas à droite de l\'accueil.');
+    this.install(ctx);
+    syncKeys(path.join(ctx.docs, 'My Games', 'Terraria', 'input profiles.json'), path.join(this.save(ctx), 'input profiles.json'), ctx.azerty);
+    const dir = path.join(this.save(ctx), 'BossFall');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.rmSync(path.join(dir, 'result.json'), { force: true });
+    fs.writeFileSync(path.join(dir, 'request.json'), request(boss));
+    return { msg: `tModLoader se lance : ne touche à rien, ${boss} arrive tout seul (la 1re fois, le monde se génère, ~1 min).`, launch: TML };
+  },
+  result(ctx, boss) {
+    return readResult(path.join(this.save(ctx), 'BossFall', 'result.json'), boss);
+  },
+};
+
+// Cuphead: BepInEx (shipped in src/mods/bepinex) + our plugin, which loads the fight and blocks saving.
+// BepInEx games (Unity): the plugin reads request.json, starts the fight and writes result.json.
+// An existing BepInEx (the player's own mods) is kept as is: only installed when missing.
+const bepinex = (name, appid, exe, mod, msg) => {
+  const g = {
+    name,
+    dir(ctx) {
+      const d = ctx.gameDir(String(appid));
+      if (!d || !fs.existsSync(path.join(d, exe))) throw new Error(`Dossier de ${name} introuvable : choisis ${exe} via le bouton « Boss » du jeu.`);
+      return d;
+    },
+    plugin: ctx => path.join(g.dir(ctx), 'BepInEx', 'plugins', 'BossFall'),
+    status(ctx) {
+      let d = null;
+      try { d = g.dir(ctx); } catch {}
+      return [
+        { label: 'Jeu trouvé', ok: !!d },
+        { label: 'BepInEx (chargeur de mods)', ok: !!d && fs.existsSync(path.join(d, 'BepInEx', 'core', 'BepInEx.dll')), auto: true },
+        { label: 'Mod BOSSFALL', ok: !!d && fs.existsSync(path.join(d, 'BepInEx', 'plugins', 'BossFall', 'BossFall.dll')), auto: true },
+      ];
+    },
+    install(ctx) {
+      const d = g.dir(ctx);
+      if (!fs.existsSync(path.join(d, 'BepInEx', 'core', 'BepInEx.dll'))) copyTree(path.join(ctx.modsSrc, 'bepinex'), d, f => path.basename(f) !== 'README.txt');
+      fs.mkdirSync(g.plugin(ctx), { recursive: true });
+      fs.copyFileSync(path.join(ctx.modsSrc, mod, 'BossFall.dll'), path.join(g.plugin(ctx), 'BossFall.dll'));
+    },
+    prepare(ctx, boss) {
+      g.install(ctx);
+      fs.rmSync(path.join(g.plugin(ctx), 'result.json'), { force: true });
+      fs.writeFileSync(path.join(g.plugin(ctx), 'request.json'), request(boss));
+      return { msg: msg(boss) };
+    },
+    result(ctx, boss) {
+      try { return readResult(path.join(g.plugin(ctx), 'result.json'), boss); } catch { return null; }
+    },
+  };
+  return g;
+};
+
+const cuphead = bepinex('Cuphead', 268910, 'Cuphead.exe', 'cuphead',
+  boss => `Cuphead se lance : appuie sur une touche à l'écran titre, le combat contre ${boss} démarre tout seul (ta sauvegarde n'est pas touchée).`);
+const silksong = bepinex('Hollow Knight: Silksong', 1030300, 'Hollow Knight Silksong.exe', 'silksong',
+  boss => `Silksong se lance : à l'écran titre, la partie démarre toute seule devant ${boss} (ta sauvegarde n'est pas touchée). Si la victoire n'est pas détectée, clique sur Réussi.`);
+
+const gungeon = bepinex('Enter the Gungeon', 311690, 'EtG.exe', 'gungeon',
+  boss => `Enter the Gungeon se lance : la partie démarre toute seule devant la porte de ${boss}, avec un perso et un stuff au hasard (ta sauvegarde n'est pas touchée).`);
+
+// Elden Ring: Mod Engine 2 (MIT, shipped in src/mods/eldenring) starts the game offline, without Easy Anti-Cheat,
+// and loads our DLL (mods-src/eldenring). The DLL points the game to ER0000.bf2, a fresh copy of the player's
+// save made here, so the real save is never written. Once the player is in game it brings the boss back,
+// gives random gear and travels to the site of grace in front of the fight. Data: src/eldenring.json (tools/er-data.js).
+const ER = require('./eldenring.json');
+const ER_RANDOM = Math.random;
+function erRequest(boss, rand = ER_RANDOM, autotest = null) {
+  const b = ER.bosses[boss];
+  if (!b) return null;
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `warp ${b.warp}`, `done ${b.done}`];
+  if (autotest) lines.push(`autotest ${autotest}`); // self-test only (tools/eldenring-autotest.js)
+  for (const [id, v] of b.flags) lines.push(`flag ${id} ${v}`);
+  // Character level, flask upgrade and charges a player usually has there (weapon level 3 → about RL 30, +25 → RL 140).
+  lines.push(`char ${15 + b.lvl * 5} ${Math.min(12, Math.round(b.lvl / 2))} ${Math.min(14, 4 + Math.round(b.lvl / 2.5))}`);
+  // 12 candidate weapons in random order: the mod gives the first 2 the character has the stats for.
+  const weapons = [...new Set(Array.from({ length: 40 }, () => pick(ER.weapons)))].slice(0, 12);
+  for (const id of weapons) lines.push(`weapon 0x${id.toString(16)} 1 ${b.lvl}`);
+  const items = [...pick(ER.sets), pick(ER.talismans), pick(ER.talismans)];
+  for (const id of items) lines.push(`item 0x${id.toString(16)} 1 ${b.lvl}`);
+  return lines.join('\n') + '\n';
+}
+const eldenring = {
+  name: 'Elden Ring',
+  exe: 'eldenring.exe',
+  game(ctx) {
+    const d = ctx.gameDir('1245620');
+    const exe = d && [path.join(d, 'Game', 'eldenring.exe'), path.join(d, 'eldenring.exe')].find(f => fs.existsSync(f));
+    if (!exe) throw new Error('Dossier d\'Elden Ring introuvable : choisis eldenring.exe via le bouton « Boss » du jeu.');
+    return exe;
+  },
+  folder: ctx => path.join(path.dirname(eldenring.game(ctx)), 'BossFall'),
+  saves: ctx => path.join(ctx.appData, 'EldenRing'),
+  status(ctx) {
+    let f = null;
+    try { f = this.folder(ctx); } catch {}
+    return [
+      { label: 'Jeu trouvé', ok: !!f },
+      { label: 'Mod Engine 2 + mod BOSSFALL', ok: !!f && fs.existsSync(path.join(f, 'BossFall.dll')), auto: true },
+    ];
+  },
+  install(ctx) {
+    const f = this.folder(ctx);
+    copyTree(path.join(ctx.modsSrc, 'eldenring'), f);
+    const dll = path.join(f, 'BossFall.dll').replace(/\\/g, '\\\\');
+    fs.writeFileSync(path.join(f, 'config_eldenring.toml'), `[modengine]\ndebug = false\nexternal_dlls = ["${dll}"]\n\n[extension.mod_loader]\nenabled = false\nloose_params = false\nmods = []\n`);
+  },
+  prepare(ctx, boss, autotest) {
+    const req = erRequest(boss, ER_RANDOM, autotest);
+    if (!req) return null; // not one of the bosses the mod knows: normal launch
+    this.install(ctx);
+    // Fresh copy of the player's progress for this fight; the game is pointed to it by the DLL.
+    let copies = 0;
+    const root = this.saves(ctx);
+    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      const sl2 = path.join(root, id, 'ER0000.sl2');
+      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'ER0000.bf2')); copies++; }
+    }
+    if (!copies) throw new Error('Aucune sauvegarde d\'Elden Ring trouvée : il faut un personnage pour jouer ce boss.');
+    const f = this.folder(ctx);
+    fs.rmSync(path.join(f, 'result.json'), { force: true });
+    fs.writeFileSync(path.join(f, 'request.txt'), req);
+    return {
+      msg: `Elden Ring se lance hors ligne (sans anti-triche) : choisis « Continuer », tu seras téléporté devant ${boss} avec un stuff aléatoire dans ton inventaire (à équiper). Ta vraie sauvegarde n'est pas touchée.`,
+      run: { file: path.join(f, 'modengine2_launcher.exe'), args: ['-t', 'er', '-p', this.game(ctx), '-c', path.join(f, 'config_eldenring.toml')] },
+    };
+  },
+  result(ctx, boss) {
+    try { return readResult(path.join(this.folder(ctx), 'result.json'), boss); } catch { return null; }
+  },
+};
+
+// Dark Souls: Remastered: our mod is a dinput8.dll next to the game (no anti-cheat), idle unless a request
+// is waiting. Same idea as Elden Ring: DRAKS0005.bf2 = copy of the player's save, boss back, gear, bonfire.
+const DSR = require('./darksouls.json');
+function dsrRequest(boss, rand = Math.random, autotest = null) {
+  const b = DSR.bosses[boss];
+  if (!b) return null;
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `bonfire ${b.bonfire}`, `done ${b.done}`, `flag ${b.done} 0`];
+  if (autotest) lines.push(`autotest ${autotest}`);
+  for (const [id, max] of [pick(DSR.weapons), pick(DSR.weapons)]) lines.push(`item 0x0 ${id + Math.min(max, Math.round(b.lvl * max / 15))} 1`);
+  for (const id of pick(DSR.sets)) lines.push(`item 0x10000000 ${id} 1`);
+  for (const id of [pick(DSR.rings), pick(DSR.rings)]) lines.push(`item 0x20000000 ${id} 1`);
+  return lines.join('\n') + '\n';
+}
+const darksouls = {
+  name: 'Dark Souls: Remastered',
+  exe: 'DarkSoulsRemastered.exe',
+  dir(ctx) {
+    const d = ctx.gameDir('570940');
+    if (!d || !fs.existsSync(path.join(d, 'DarkSoulsRemastered.exe'))) throw new Error('Dossier de Dark Souls Remastered introuvable : choisis DarkSoulsRemastered.exe via le bouton « Boss » du jeu.');
+    return d;
+  },
+  saves: ctx => path.join(ctx.docs, 'NBGI', 'DARK SOULS REMASTERED'),
+  ours(ctx) { const f = path.join(this.dir(ctx), 'dinput8.dll'); return !fs.existsSync(f) || fs.readFileSync(f).includes(Buffer.from('BOSSFALL for Dark Souls')); },
+  status(ctx) {
+    let d = null;
+    try { d = this.dir(ctx); } catch {}
+    return [
+      { label: 'Jeu trouvé', ok: !!d },
+      { label: 'Mod BOSSFALL (dinput8.dll)', ok: !!d && fs.existsSync(path.join(d, 'dinput8.dll')) && this.ours(ctx), auto: true },
+    ];
+  },
+  install(ctx) {
+    if (!this.ours(ctx)) throw new Error('un autre mod dinput8.dll est déjà installé dans le dossier du jeu : retire-le pour utiliser BOSSFALL.');
+    fs.copyFileSync(path.join(ctx.modsSrc, 'darksouls', 'dinput8.dll'), path.join(this.dir(ctx), 'dinput8.dll'));
+    fs.mkdirSync(path.join(this.dir(ctx), 'BossFall'), { recursive: true });
+  },
+  prepare(ctx, boss, autotest) {
+    const req = dsrRequest(boss, Math.random, autotest);
+    if (!req) return null;
+    let copies = 0;
+    const root = this.saves(ctx);
+    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      const sl2 = path.join(root, id, 'DRAKS0005.sl2');
+      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'DRAKS0005.bf2')); copies++; }
+    }
+    if (!copies) throw new Error('Aucune sauvegarde de Dark Souls Remastered : lance le jeu une fois et crée un personnage (jusqu\'au premier feu de camp), BOSSFALL en fera une copie à chaque combat.');
+    this.install(ctx);
+    const f = path.join(this.dir(ctx), 'BossFall');
+    fs.rmSync(path.join(f, 'result.json'), { force: true });
+    fs.writeFileSync(path.join(f, 'request.txt'), req);
+    return { msg: `Dark Souls se lance : choisis « Continuer », tu seras téléporté au feu de camp devant ${boss} avec un stuff aléatoire (à équiper). Ta vraie sauvegarde n'est pas touchée.` };
+  },
+  result(ctx, boss) {
+    try { return readResult(path.join(this.dir(ctx), 'BossFall', 'result.json'), boss); } catch { return null; }
+  },
+};
+
+const ALL = { 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 311690: gungeon };
+// A game whose mod isn't built/shipped yet launches normally (mods-src/* builds them into src/mods/*).
+const SHIPPED = { 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
+const shipped = (ctx, appid) => !SHIPPED[appid] || fs.existsSync(path.join(ctx.modsSrc, ...SHIPPED[appid]));
+const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shipped(ctx, id)));
+
+// MH World: no mod. The hunter keeps their weapon; armor + decorations are drawn for the boss (high rank,
+// rarity by how late the fight comes, no piece weak to its element, first jewel against its element/ailment).
+// 3 sets are drawn, the player keeps one and equips it by hand (nothing reports the fight).
+const MHW = require('./mhw.json');
+const MHW_PARTS = { head: 'Tête', chest: 'Torse', gloves: 'Bras', waist: 'Taille', legs: 'Jambes' };
+function mhwLoadout(boss, rand = Math.random) {
+  const b = MHW.bosses[boss];
+  if (!b) return null;
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const armor = Object.keys(MHW_PARTS).map(type => pick(MHW.pieces.filter(p => p.type === type && p.rarity >= b.cap - 1 && p.rarity <= b.cap && b.elements.every(e => p.res[e] >= 0))));
+  const slots = armor.flatMap(p => p.slots).sort((x, y) => y - x);
+  const fits = (j, size) => j.slot <= size && j.rarity <= b.cap;
+  const jewels = slots.map((size, i) => {
+    const guard = i === 0 && MHW.jewels.filter(j => fits(j, size) && b.protect.includes(j.skill));
+    return pick(guard?.length ? guard : MHW.jewels.filter(j => fits(j, size))).name;
+  });
+  return [...armor.map(p => `${MHW_PARTS[p.type]} : ${p.name}`), `Joyaux : ${jewels.join(', ') || 'aucun emplacement'}`];
+}
+const LOADOUT = { 582010: boss => mhwLoadout(boss) && ({ choices: [1, 2, 3].map(() => mhwLoadout(boss)), manual: true }) };
+
+// Returns { msg, launch?, manual? } or null when this game has no mod-driven setup.
+const prepareBoss = (ctx, appid, boss) => games(ctx)[appid]?.prepare(ctx, boss) || LOADOUT[appid]?.(boss) || null;
+const bossResult = (ctx, appid, boss) => games(ctx)[appid]?.result(ctx, boss) || null;
+const exeOf = appid => ALL[appid]?.exe || null;
+
+// "Installer" button: what each game needs, and install what can be installed automatically.
+const setupStatus = ctx => Object.entries(games(ctx)).map(([appid, g]) => ({ appid, name: g.name, items: g.status(ctx) }));
+function setupInstall(ctx) {
+  const errors = [];
+  for (const g of Object.values(games(ctx))) {
+    if (!g.status(ctx)[0].ok) continue; // game (or its loader) not installed: nothing to put the mod in
+    try { g.install(ctx); } catch (e) { errors.push(`${g.name} : ${e.message}`); }
+  }
+  return errors;
+}
+
+module.exports = { darksouls, dsrRequest, eldenring, erRequest, mhwLoadout, prepareBoss, bossResult, exeOf, setupStatus, setupInstall, syncKeys };

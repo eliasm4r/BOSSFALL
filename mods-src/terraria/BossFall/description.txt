@@ -1,0 +1,1 @@
+Installed by the BOSSFALL app. When BOSSFALL launches the game for a boss, this mod creates a throwaway character and world, gives random gear balanced for that boss, takes you to it and reports the result. Does nothing otherwise.

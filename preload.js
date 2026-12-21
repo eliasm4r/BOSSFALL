@@ -1,0 +1,17 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  getDb: () => ipcRenderer.invoke('db:get'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: s => ipcRenderer.invoke('settings:save', s),
+  steamCommon: ids => ipcRenderer.invoke('steam:common', ids),
+  getImages: () => ipcRenderer.invoke('images:get'),
+  bossImage: (wiki, boss, query) => ipcRenderer.invoke('boss:image', wiki, boss, query),
+  launch: target => ipcRenderer.invoke('launch', target),
+  pick: kind => ipcRenderer.invoke('pick', kind),
+  applySave: (appid, boss) => ipcRenderer.invoke('save:apply', appid, boss),
+  prepareBoss: (appid, boss) => ipcRenderer.invoke('boss:prepare', appid, boss),
+  bossResult: (appid, boss) => ipcRenderer.invoke('boss:result', appid, boss),
+  setupStatus: () => ipcRenderer.invoke('setup:status'),
+  setupInstall: () => ipcRenderer.invoke('setup:install'),
+});

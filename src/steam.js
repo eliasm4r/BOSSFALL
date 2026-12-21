@@ -1,0 +1,55 @@
+// Steam Web API, called from the main process (key stays local).
+const API = 'https://api.steampowered.com';
+
+function needKey(key) {
+  if (!key) throw new Error('Clé Steam API manquante (Réglages → steamcommunity.com/dev/apikey).');
+}
+
+async function getJson(url, fetchFn) {
+  const r = await fetchFn(url);
+  if (r.status === 401 || r.status === 403) throw new Error('Clé Steam API refusée.');
+  if (!r.ok) throw new Error('Steam ne répond pas (' + r.status + ').');
+  return r.json();
+}
+
+async function resolveSteamId(input, key, fetchFn = fetch) {
+  const s = String(input || '').trim();
+  if (/^\d{17}$/.test(s)) return s;
+  const prof = s.match(/profiles\/(\d{17})/);
+  if (prof) return prof[1];
+  const vanity = (s.match(/\/id\/([^/?#]+)/) || [, s])[1];
+  if (!vanity) throw new Error('SteamID vide.');
+  needKey(key);
+  const j = await getJson(`${API}/ISteamUser/ResolveVanityURL/v1/?key=${encodeURIComponent(key)}&vanityurl=${encodeURIComponent(vanity)}`, fetchFn);
+  if (j.response?.success !== 1) throw new Error(`Profil Steam « ${vanity} » introuvable.`);
+  return j.response.steamid;
+}
+
+async function ownedGames(steamId, key, fetchFn = fetch) {
+  needKey(key);
+  const j = await getJson(`${API}/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(key)}&steamid=${steamId}&include_played_free_games=1`, fetchFn);
+  if (!j.response?.games) throw new Error('Profil privé : mets « Détails des jeux » en Public dans la confidentialité Steam.');
+  return j.response.games.map(g => g.appid);
+}
+
+function commonAppids(libs) {
+  return libs.reduce((acc, l) => acc.filter(a => l.includes(a)));
+}
+
+// Install folder of a Steam game: look in every Steam library listed in libraryfolders.vdf.
+function findInstallDir(appid, steamRoot, fs = require('fs'), path = require('path')) {
+  if (!steamRoot) return null;
+  let vdf = '';
+  try { vdf = fs.readFileSync(path.join(steamRoot, 'steamapps', 'libraryfolders.vdf'), 'utf8'); } catch {}
+  const libs = [steamRoot, ...[...vdf.matchAll(/"path"\s+"([^"]+)"/g)].map(m => m[1].replace(/\\\\/g, '\\'))];
+  for (const lib of libs) {
+    try {
+      const acf = fs.readFileSync(path.join(lib, 'steamapps', `appmanifest_${appid}.acf`), 'utf8');
+      const dir = path.join(lib, 'steamapps', 'common', acf.match(/"installdir"\s+"([^"]+)"/)[1]);
+      if (fs.existsSync(dir)) return dir;
+    } catch {}
+  }
+  return null;
+}
+
+module.exports = { resolveSteamId, ownedGames, commonAppids, findInstallDir };

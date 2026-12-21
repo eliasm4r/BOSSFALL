@@ -1,0 +1,44 @@
+{
+  "name": "bossfall",
+  "productName": "BOSSFALL",
+  "version": "0.1.0",
+  "description": "Boss-rush race across your game library",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "local.bossfall",
+    "productName": "BOSSFALL",
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/icon.png",
+      "src/**/*",
+      "node_modules/peerjs/dist/peerjs.min.js"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "BOSSFALL-Setup.exe",
+      "oneClick": true,
+      "createDesktopShortcut": true
+    },
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5"
+  },
+  "repository": "github:eliasm4r/BOSSFALL",
+  "license": "GPL-3.0-only"
+}

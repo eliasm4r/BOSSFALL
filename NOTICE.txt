@@ -1,0 +1,12 @@
+BOSSFALL bundles the following third-party software, unchanged:
+
+- BepInEx 5.4.23.2 (src/mods/bepinex) - https://github.com/BepInEx/BepInEx - LGPL-2.1
+  Installed into Unity games (Cuphead, Enter the Gungeon, Hollow Knight: Silksong) to load the BOSSFALL plugins.
+- Mod Engine 2 (src/mods/eldenring/modengine2) - https://github.com/soulsmods/ModEngine2 - MIT, see src/mods/eldenring/ModEngine2-LICENSE.txt
+  Starts Elden Ring offline with the BOSSFALL DLL.
+- PeerJS (node_modules/peerjs) - https://github.com/peers/peerjs - MIT
+  Peer-to-peer rooms.
+- Electron - https://www.electronjs.org - MIT
+
+Game names, boss names and cover art belong to their owners and are only used to show which games are in the list.
+Boss pictures are loaded from the games' community wikis.

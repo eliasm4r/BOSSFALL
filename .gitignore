@@ -1,0 +1,25 @@
+node_modules/
+dist/
+*.exe
+!src/mods/**/*.exe
+# personal data and local test output: never in the repo
+backups/
+TODO.md
+NUIT.md
+design-presets.html
+boss-difficiles.html
+docs/
+tools/solo-data/
+tools/*.png
+tools/*-shots/
+tools/pick/
+tools/sheets/
+tools/code.txt
+# build output of the mods (the shipped copies live in src/mods)
+mods-src/**/bin/
+mods-src/**/obj/
+mods-src/**/*.dll
+mods-src/**/*.exp
+mods-src/**/*.lib
+mods-src/**/*.obj
+mods-src/**/*.pdb

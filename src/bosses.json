@@ -1,0 +1,1697 @@
+[
+  {
+    "appid": 1245620,
+    "name": "Elden Ring",
+    "wiki": "eldenring",
+    "bosses": [
+      "Margit, the Fell Omen",
+      "Godrick the Grafted",
+      "Rennala, Queen of the Full Moon",
+      "Rykard, Lord of Blasphemy",
+      "Starscourge Radahn",
+      "Astel, Naturalborn of the Void",
+      "Morgott, the Omen King",
+      "Mohg, Lord of Blood",
+      "Malenia, Blade of Miquella",
+      "Maliketh, the Black Blade",
+      "Godfrey, First Elden Lord",
+      "Sir Gideon Ofnir, the All-Knowing",
+      "Dragonlord Placidusax",
+      "Radagon of the Golden Order",
+      "Elden Beast",
+      "Messmer the Impaler",
+      "Promised Consort Radahn",
+      "Bayle the Dread",
+      "Rellana, Twin Moon Knight",
+      "Commander Gaius",
+      "Fire Giant",
+      "Godskin Duo"
+    ],
+    "hard": [
+      "Malenia, Blade of Miquella",
+      "Radagon of the Golden Order",
+      "Elden Beast",
+      "Promised Consort Radahn",
+      "Mohg, Lord of Blood",
+      "Maliketh, the Black Blade",
+      "Bayle the Dread",
+      "Messmer the Impaler",
+      "Commander Gaius",
+      "Starscourge Radahn"
+    ],
+    "fav": true,
+    "impossible": [
+      "Promised Consort Radahn",
+      "Malenia, Blade of Miquella"
+    ],
+    "img": {
+      "Rykard, Lord of Blasphemy": "https://static.wikia.nocookie.net/eldenring/images/2/27/RykardConcept1.png/revision/latest/scale-to-width-down/400?cb=20230227000025",
+      "Sir Gideon Ofnir, the All-Knowing": "https://static.wikia.nocookie.net/eldenring/images/9/98/ER_NPC_Closeup_Gideon.png/revision/latest/scale-to-width-down/400?cb=20230710220210",
+      "Elden Beast": "https://static.wikia.nocookie.net/eldenring/images/8/80/ER_Elden_Beast_Boss.png/revision/latest/scale-to-width-down/400?cb=20230705215611"
+    }
+  },
+  {
+    "appid": 2622380,
+    "name": "Elden Ring Nightreign",
+    "wiki": "eldenring",
+    "bosses": [
+      "Gladius, Beast of Night",
+      "Adel, Baron of Night",
+      "Gnoster, Wisdom of Night",
+      "Maris, Fathom of Night",
+      "Libra, Creature of Night",
+      "Fulghor, Champion of Nightglow",
+      "Caligo, Miasma of Night",
+      "Heolstor the Nightlord"
+    ],
+    "hard": [
+      "Heolstor the Nightlord",
+      "Libra, Creature of Night",
+      "Adel, Baron of Night"
+    ],
+    "impossible": [
+      "Heolstor the Nightlord"
+    ]
+  },
+  {
+    "appid": 374320,
+    "name": "Dark Souls III",
+    "wiki": "darksouls",
+    "bosses": [
+      "Iudex Gundyr",
+      "Vordt of the Boreal Valley",
+      "Curse-Rotted Greatwood",
+      "Crystal Sage",
+      "Abyss Watchers",
+      "Pontiff Sulyvahn",
+      "Aldrich, Devourer of Gods",
+      "Yhorm the Giant",
+      "Dancer of the Boreal Valley",
+      "Dragonslayer Armour",
+      "Lorian, Elder Prince",
+      "Nameless King",
+      "Soul of Cinder",
+      "Champion Gundyr",
+      "Oceiros, the Consumed King",
+      "Sister Friede",
+      "Darkeater Midir",
+      "Slave Knight Gael",
+      "Demon Prince"
+    ],
+    "hard": [
+      "Slave Knight Gael",
+      "Darkeater Midir",
+      "Nameless King",
+      "Sister Friede",
+      "Soul of Cinder",
+      "Demon Prince"
+    ],
+    "impossible": [
+      "Slave Knight Gael",
+      "Darkeater Midir"
+    ],
+    "img": {
+      "Yhorm the Giant": "https://static.wikia.nocookie.net/darksouls/images/1/10/Yhorm_concept.png/revision/latest/scale-to-width-down/400?cb=20250331123919",
+      "Champion Gundyr": "https://static.wikia.nocookie.net/darksouls/images/e/e1/Champion_Gundyr.png/revision/latest/scale-to-width-down/400?cb=20160417175332",
+      "Oceiros, the Consumed King": "https://static.wikia.nocookie.net/darksouls/images/d/de/Oceiros_-_01.png/revision/latest/scale-to-width-down/400?cb=20170327063945",
+      "Darkeater Midir": "https://static.wikia.nocookie.net/darksouls/images/6/6c/Midir_rises_%282%29.jpg/revision/latest/scale-to-width-down/400?cb=20170404185337"
+    }
+  },
+  {
+    "appid": 570940,
+    "name": "Dark Souls Remastered",
+    "wiki": "darksouls",
+    "bosses": [
+      "Asylum Demon",
+      "Taurus Demon",
+      "Bell Gargoyle",
+      "Capra Demon",
+      "Chaos Witch Quelaag",
+      "Iron Golem",
+      "Ornstein and Smough",
+      "Great Grey Wolf Sif",
+      "Four Kings",
+      "Seath the Scaleless",
+      "Gravelord Nito",
+      "Bed of Chaos",
+      "Gwyn, Lord of Cinder",
+      "Knight Artorias",
+      "Manus, Father of the Abyss",
+      "Black Dragon Kalameet"
+    ],
+    "hard": [
+      "Ornstein and Smough",
+      "Manus, Father of the Abyss",
+      "Black Dragon Kalameet",
+      "Knight Artorias"
+    ],
+    "fav": true,
+    "impossible": [
+      "Manus, Father of the Abyss"
+    ]
+  },
+  {
+    "appid": 335300,
+    "name": "Dark Souls II: Scholar of the First Sin",
+    "wiki": "darksouls",
+    "bosses": [
+      "The Last Giant",
+      "The Pursuer",
+      "Dragonrider",
+      "Old Dragonslayer",
+      "The Rotten",
+      "Looking Glass Knight",
+      "Throne Watcher and Throne Defender",
+      "Smelter Demon",
+      "Old Iron King",
+      "Sir Alonne",
+      "Ancient Dragon",
+      "Nashandra",
+      "Aldia, Scholar of the First Sin",
+      "Fume Knight",
+      "Darklurker"
+    ],
+    "hard": [
+      "Fume Knight",
+      "Sir Alonne",
+      "Darklurker",
+      "Smelter Demon"
+    ],
+    "img": {
+      "Old Dragonslayer": "https://static.wikia.nocookie.net/darksouls/images/b/b8/Old_Dragonslayer.png/revision/latest/scale-to-width-down/400?cb=20140315122301",
+      "Throne Watcher and Throne Defender": "https://static.wikia.nocookie.net/darksouls/images/8/85/Throne_Watcher_and_Defender.png/revision/latest?cb=20140427172504",
+      "Nashandra": "https://static.wikia.nocookie.net/darksouls/images/a/a4/Nashandra_Close_Up.jpg/revision/latest/scale-to-width-down/400?cb=20140323152258"
+    }
+  },
+  {
+    "appid": 814380,
+    "name": "Sekiro: Shadows Die Twice",
+    "wiki": "sekiro",
+    "bosses": [
+      "Gyoubu Oniwa",
+      "Lady Butterfly",
+      "Genichiro Ashina",
+      "Guardian Ape",
+      "Corrupted Monk",
+      "Great Shinobi Owl",
+      "Folding Screen Monkeys",
+      "Headless Ape",
+      "Divine Dragon",
+      "Demon of Hatred",
+      "Owl (Father)",
+      "Emma, the Gentle Blade",
+      "Sword Saint Isshin"
+    ],
+    "hard": [
+      "Demon of Hatred",
+      "Sword Saint Isshin",
+      "Owl (Father)",
+      "Genichiro Ashina",
+      "Emma, the Gentle Blade"
+    ],
+    "fav": true,
+    "impossible": [
+      "Sword Saint Isshin",
+      "Demon of Hatred",
+      "Lady Butterfly"
+    ]
+  },
+  {
+    "appid": 367520,
+    "name": "Hollow Knight",
+    "wiki": "hollowknight",
+    "bosses": [
+      "False Knight",
+      "Hornet Protector",
+      "Mantis Lords",
+      "Soul Master",
+      "Broken Vessel",
+      "Dung Defender",
+      "Watcher Knights",
+      "Uumuu",
+      "Traitor Lord",
+      "Hollow Knight",
+      "The Radiance",
+      "Nightmare King Grimm",
+      "Pure Vessel",
+      "Absolute Radiance",
+      "Sisters of Battle",
+      "Nosk",
+      "Grimm",
+      "The Collector"
+    ],
+    "hard": [
+      "Absolute Radiance",
+      "Pure Vessel",
+      "Nightmare King Grimm",
+      "Sisters of Battle",
+      "The Radiance"
+    ],
+    "fav": true,
+    "impossible": [
+      "Absolute Radiance",
+      "Pure Vessel"
+    ],
+    "img": {
+      "Absolute Radiance": "Radiance",
+      "Hollow Knight": "https://static.wikia.nocookie.net/hollowknight/images/e/ee/Screenshot_HK_Hollow_Knight_03.png/revision/latest/scale-to-width-down/500"
+    }
+  },
+  {
+    "appid": 1030300,
+    "name": "Hollow Knight: Silksong",
+    "wiki": "hollowknight",
+    "bosses": [
+      "Moss Mother",
+      "Bell Beast",
+      "Lace",
+      "Fourth Chorus",
+      "Savage Beastfly",
+      "Sister Splinter",
+      "Last Judge",
+      "Trobbio",
+      "Widow",
+      "Grand Mother Silk",
+      "Phantom",
+      "Moorwing",
+      "Lost Lace"
+    ],
+    "hard": [
+      "Grand Mother Silk",
+      "Last Judge",
+      "Trobbio",
+      "Widow"
+    ],
+    "fav": true,
+    "impossible": [
+      "Lost Lace"
+    ]
+  },
+  {
+    "appid": 268910,
+    "name": "Cuphead",
+    "wiki": "cuphead",
+    "bosses": [
+      "The Root Pack",
+      "Goopy Le Grande",
+      "Hilda Berg",
+      "Cagney Carnation",
+      "Ribby and Croaks",
+      "Baroness Von Bon Bon",
+      "Djimmi the Great",
+      "Beppi the Clown",
+      "Grim Matchstick",
+      "Wally Warbles",
+      "Rumor Honeybottoms",
+      "Captain Brineybeard",
+      "Werner Werman",
+      "Dr. Kahl's Robot",
+      "Cala Maria",
+      "Sally Stageplay",
+      "Phantom Express",
+      "King Dice",
+      "The Devil",
+      "The Howling Aces",
+      "Esther Winchester",
+      "Chef Saltbaker"
+    ],
+    "hard": [
+      "The Devil",
+      "King Dice",
+      "Dr. Kahl's Robot",
+      "Grim Matchstick",
+      "Chef Saltbaker"
+    ],
+    "fav": true,
+    "impossible": [
+      "The Devil"
+    ],
+    "img": {
+      "The Root Pack": "https://static.wikia.nocookie.net/cuphead/images/2/20/Busted_Root_Pack.jpeg/revision/latest/scale-to-width-down/400?cb=20220818091536",
+      "Goopy Le Grande": "https://static.wikia.nocookie.net/cuphead/images/7/7e/Goopy_2.png/revision/latest?cb=20190121005622",
+      "Wally Warbles": "https://static.wikia.nocookie.net/cuphead/images/5/5d/Wally_Warbles.png/revision/latest/scale-to-width-down/400?cb=20171222154429",
+      "Rumor Honeybottoms": "https://static.wikia.nocookie.net/cuphead/images/5/53/RumorHoneybottoms-clean.png/revision/latest/scale-to-width-down/400?cb=20181208144114",
+      "Chef Saltbaker": "https://static.wikia.nocookie.net/cuphead/images/c/c0/NPCSaltbaker.png/revision/latest?cb=20220706162704"
+    }
+  },
+  {
+    "appid": 1145360,
+    "name": "Hades",
+    "wiki": "hades",
+    "bosses": [
+      "Megaera",
+      "Alecto",
+      "Tisiphone",
+      "Bone Hydra",
+      "Theseus",
+      "Asterius",
+      "Hades"
+    ],
+    "hard": [
+      "Hades",
+      "Theseus"
+    ]
+  },
+  {
+    "appid": 1145350,
+    "name": "Hades II",
+    "wiki": "hades",
+    "img": {
+      "Chronos": "https://static.wikia.nocookie.net/hades_gamepedia_en/images/7/79/FP_Chronos.png/revision/latest/scale-to-width-down/400?cb=20251009084503"
+    },
+    "bosses": [
+      "Hecate",
+      "Scylla",
+      "Cerberus",
+      "Chronos",
+      "Polyphemus",
+      "Eris",
+      "Prometheus",
+      "Typhon"
+    ],
+    "hard": [
+      "Typhon",
+      "Chronos",
+      "Prometheus"
+    ],
+    "impossible": [
+      "Typhon"
+    ]
+  },
+  {
+    "appid": 1627720,
+    "name": "Lies of P",
+    "wiki": "lies-of-p",
+    "bosses": [
+      "Parade Master",
+      "Mad Donkey",
+      "Scrapped Watchman",
+      "King's Flame, Fuoco",
+      "Fallen Archbishop Andreus",
+      "Eldest of the Black Rabbit Brotherhood",
+      "Romeo, King of Puppets",
+      "Laxasia the Complete",
+      "Simon Manus",
+      "Nameless Puppet",
+      "Champion Victor",
+      "Green Monster of the Swamp"
+    ],
+    "hard": [
+      "Laxasia the Complete",
+      "Nameless Puppet",
+      "Simon Manus",
+      "Green Monster of the Swamp",
+      "Champion Victor"
+    ],
+    "impossible": [
+      "Laxasia the Complete"
+    ]
+  },
+  {
+    "appid": 582010,
+    "name": "Monster Hunter: World",
+    "wiki": "monsterhunter",
+    "bosses": [
+      "Anjanath",
+      "Rathalos",
+      "Diablos",
+      "Nergigante",
+      "Teostra",
+      "Kushala Daora",
+      "Vaal Hazak",
+      "Xeno'jiiva",
+      "Bazelgeuse"
+    ],
+    "fav": true
+  },
+  {
+    "appid": 1446780,
+    "name": "Monster Hunter Rise",
+    "wiki": "monsterhunter",
+    "bosses": [
+      "Magnamalo",
+      "Rathalos",
+      "Tigrex",
+      "Zinogre",
+      "Rajang",
+      "Narwa the Allmother",
+      "Thunder Serpent Narwa",
+      "Malzeno",
+      "Gaismagorm",
+      "Primordial Malzeno"
+    ],
+    "hard": [
+      "Primordial Malzeno",
+      "Gaismagorm"
+    ]
+  },
+  {
+    "appid": 2246340,
+    "name": "Monster Hunter Wilds",
+    "wiki": "monsterhunter",
+    "bosses": [
+      "Chatacabra",
+      "Doshaguma",
+      "Rey Dau",
+      "Uth Duna",
+      "Nu Udra",
+      "Jin Dahaad",
+      "Arkveld",
+      "Gore Magala",
+      "Zoh Shia",
+      "Rathalos",
+      "Mizutsune"
+    ],
+    "hard": [
+      "Zoh Shia",
+      "Gore Magala",
+      "Arkveld"
+    ]
+  },
+  {
+    "appid": 2358720,
+    "name": "Black Myth: Wukong",
+    "wiki": "blackmythwukong",
+    "bosses": [
+      "Guangzhi",
+      "Black Bear Guai",
+      "Lingxuzi",
+      "Tiger Vanguard",
+      "Stone Vanguard",
+      "Yellow Wind Sage",
+      "Hundred-Eyed Daoist Master",
+      "Yellowbrow",
+      "Erlang, the Sacred Divinity",
+      "Red Boy",
+      "Yaksha King",
+      "Kang-Jin Loong"
+    ],
+    "hard": [
+      "Erlang, the Sacred Divinity",
+      "Yellow Wind Sage",
+      "Red Boy"
+    ],
+    "impossible": [
+      "Erlang, the Sacred Divinity"
+    ]
+  },
+  {
+    "appid": 1501750,
+    "name": "Lords of the Fallen (2023)",
+    "wiki": "lordsofthefallen",
+    "bosses": [
+      "Pieta, She of Blessed Renewal",
+      "Lightreaper",
+      "Hushed Saint Ruiner",
+      "Reinhold the Ironclad",
+      "Tancred",
+      "Gerlinde, Lady of Toxic Rot",
+      "Spurned Progeny",
+      "Damned Lightreaper",
+      "Kinrangr Executioner",
+      "Adyr"
+    ],
+    "hard": [
+      "Adyr",
+      "Spurned Progeny",
+      "Damned Lightreaper"
+    ]
+  },
+  {
+    "appid": 485510,
+    "name": "Nioh",
+    "wiki": "nioh",
+    "bosses": [
+      "Onryoki",
+      "Hino-enma",
+      "Nue",
+      "Tachibana Muneshige",
+      "Yuki-onna",
+      "Tachibana Ginchiyo",
+      "Ishida Mitsunari",
+      "Hattori Hanzo",
+      "Saika Magoichi",
+      "Edward Kelley",
+      "Ii Naomasa",
+      "Maria"
+    ],
+    "hard": [
+      "Maria",
+      "Tachibana Muneshige"
+    ]
+  },
+  {
+    "appid": 1325200,
+    "name": "Nioh 2",
+    "wiki": "nioh",
+    "bosses": [
+      "Mezuki",
+      "Enenra",
+      "Saito Yoshitatsu",
+      "Imagawa Yoshimoto",
+      "Ushi-oni",
+      "Tatarimokke",
+      "Shibata Katsuie",
+      "Otakemaru",
+      "Yatsu-no-kami",
+      "Maeda Toshiie",
+      "Otokichi",
+      "Saito Toshimitsu"
+    ],
+    "hard": [
+      "Otakemaru",
+      "Saito Toshimitsu",
+      "Shibata Katsuie"
+    ],
+    "img": {
+      "Maeda Toshiie": "https://static0.fextralifeimages.com/file/nioh2/3/3e/Maeda-toshiie-npc-nioh2-wiki-guide-300px.png?version=526bd0519c6c0994b808726d8667e7f6",
+      "Saito Toshimitsu": "https://static0.fextralifeimages.com/file/nioh2/5/50/Saito-toshimitsu-npc-nioh-2-wiki-guide-300px.png?version=94c39e6458551c44b1a95a9e83e7ee73"
+    }
+  },
+  {
+    "appid": 617290,
+    "name": "Remnant: From the Ashes",
+    "wiki": "remnantfromtheashes",
+    "bosses": [
+      "Singe",
+      "Gorefist",
+      "Shroud",
+      "The Ent",
+      "Claviger",
+      "Ixillis",
+      "Totem Father",
+      "Undying King",
+      "The Dreamer",
+      "Harrow",
+      "Dragon Heart"
+    ],
+    "hard": [
+      "Dragon Heart",
+      "The Dreamer"
+    ],
+    "img": {
+      "Gorefist": "https://static0.fextralifeimages.com/file/remnantfromtheashes/4/43/Gorefist_remnant.png?version=0ddd31ebe9f82e643a7d1aa6c81e09ce",
+      "The Ent": "https://static0.fextralifeimages.com/file/remnantfromtheashes/0/0c/The_ent_remnant.png?version=0825a564c5dbbf42fb35bf719c59d9d7",
+      "Totem Father": "https://static0.fextralifeimages.com/file/remnantfromtheashes/8/8a/Totem_father_remnant.png?version=0db51b23775cda6e8b9630209123e1e1",
+      "Shroud": "https://static0.fextralifeimages.com/file/remnantfromtheashes/5/5a/Shroud_remnant.png?version=b3610bac69aaf1bdaa1634a19f371e4b",
+      "The Dreamer": "-",
+      "Harrow": "-",
+      "Dragon Heart": "-"
+    }
+  },
+  {
+    "appid": 1282100,
+    "name": "Remnant II",
+    "wiki": "remnant",
+    "bosses": [
+      "Annihilation",
+      "The Nameless One",
+      "Sha'Hala",
+      "Corrupted Ravager",
+      "Labyrinth Sentinel",
+      "Faelin",
+      "Faerin",
+      "Tal Ratha",
+      "Legion",
+      "Bloat King",
+      "Venom"
+    ],
+    "hard": [
+      "Annihilation",
+      "The Nameless One"
+    ],
+    "img": {
+      "Annihilation": "https://static0.fextralifeimages.com/file/remnant2/8/80/Annihilation_bosses_remnant2_wiki_guide_300px.png?version=b37641041b89746e4a24552b5e30b775",
+      "Corrupted Ravager": "https://static0.fextralifeimages.com/file/remnant2/a/a6/Ravager_bosses_remnant_2_wiki_guide_300px.png?version=64c2e94eb339c3e79d3b5b0ffdd37dcd",
+      "Labyrinth Sentinel": "https://static0.fextralifeimages.com/file/remnant2/8/80/Labyrinth_sentinel_boss_remnant2_wiki_guide_300px.png?version=0f632cbc7d02ac984799c6a829ebfd31",
+      "Faelin": "https://static0.fextralifeimages.com/file/remnant2/9/90/Faelin_boss_remnant2_wiki_guide_565px.png?version=5295284345da1ba6d395ed62a8768fdf",
+      "Faerin": "https://static0.fextralifeimages.com/file/remnant2/3/37/Faerin_boss_remnant2_wiki_guide_300px.png?version=90296e0dfdcc0f9004a9b50c17a6fa56",
+      "Tal Ratha": "https://static0.fextralifeimages.com/file/remnant2/b/bb/Tal_ratha_bosses_remnant2_wiki_guide_300px.png?version=52b56366e2893ed183063dccd064db98",
+      "Bloat King": "https://static0.fextralifeimages.com/file/remnant2/2/2b/Bloat_king_boss_remnant2_wiki_guide_300px.png?version=9c9db82df6151615d4e90af50b5969a6",
+      "Venom": "https://static0.fextralifeimages.com/file/remnant2/c/c7/Venom_bosses_remnant2_wiki_guide_300px.png?version=b2f0ae76b33f93a4692c447318881748"
+    }
+  },
+  {
+    "appid": 588650,
+    "name": "Dead Cells",
+    "wiki": "deadcells",
+    "bosses": [
+      "The Concierge",
+      "Conjunctivius",
+      "Mama Tick",
+      "The Time Keeper",
+      "The Giant",
+      "The Hand of the King",
+      "The Collector",
+      "The Queen",
+      "Mother's Embrace",
+      "Dracula",
+      "Death"
+    ],
+    "hard": [
+      "The Collector",
+      "Mother's Embrace",
+      "Death"
+    ]
+  },
+  {
+    "appid": 250900,
+    "name": "The Binding of Isaac: Rebirth",
+    "wiki": "bindingofisaacrebirth",
+    "bosses": [
+      "Mom",
+      "Mom's Heart",
+      "Satan",
+      "Isaac",
+      "???",
+      "The Lamb",
+      "Mega Satan",
+      "Hush",
+      "Delirium",
+      "Mother",
+      "The Beast",
+      "Ultra Greed"
+    ],
+    "hard": [
+      "Delirium",
+      "The Beast",
+      "Mother",
+      "Mega Satan"
+    ],
+    "fav": true,
+    "impossible": [
+      "Delirium"
+    ]
+  },
+  {
+    "appid": 311690,
+    "name": "Enter the Gungeon",
+    "wiki": "enterthegungeon",
+    "bosses": [
+      "Bullet King",
+      "Gatling Gull",
+      "Trigger Twins",
+      "Blobulord",
+      "Beholster",
+      "Ammoconda",
+      "Gorgun",
+      "Old King",
+      "Treadnaught",
+      "Cannonbalrog",
+      "Mine Flayer",
+      "Kill Pillars",
+      "Wallmonger",
+      "High Priest",
+      "Dragun",
+      "Lich",
+      "High Dragun"
+    ],
+    "hard": [
+      "High Dragun",
+      "Lich"
+    ],
+    "fav": true,
+    "impossible": [
+      "Lich"
+    ]
+  },
+  {
+    "appid": 105600,
+    "name": "Terraria",
+    "wiki": "terraria",
+    "bosses": [
+      "Eye of Cthulhu",
+      "Eater of Worlds",
+      "Brain of Cthulhu",
+      "Queen Bee",
+      "Skeletron",
+      "Wall of Flesh",
+      "The Twins",
+      "The Destroyer",
+      "Skeletron Prime",
+      "Plantera",
+      "Golem",
+      "Duke Fishron",
+      "Empress of Light",
+      "Lunatic Cultist",
+      "Moon Lord"
+    ],
+    "hard": [
+      "Moon Lord",
+      "Empress of Light",
+      "Duke Fishron"
+    ],
+    "fav": true,
+    "impossible": [
+      "Moon Lord"
+    ],
+    "img": {
+      "Queen Bee": "https://static.wikia.nocookie.net/terraria_gamepedia/images/4/41/Queen_Bee_concept_art.png/revision/latest/scale-to-width-down/400?cb=20190428220430",
+      "Golem": "https://static.wikia.nocookie.net/terraria_gamepedia/images/c/ce/Golem.png/revision/latest?cb=20200602094603"
+    }
+  },
+  {
+    "appid": 423230,
+    "name": "Furi",
+    "wiki": "furigame",
+    "bosses": [
+      "The Chain",
+      "The Strap",
+      "The Line",
+      "The Scale",
+      "The Burst",
+      "The Hand",
+      "The Song",
+      "The Edge",
+      "The Star",
+      "The Beat"
+    ],
+    "hard": [
+      "The Star",
+      "The Song",
+      "The Beat"
+    ],
+    "img": {
+      "The Chain": "https://static.wikia.nocookie.net/furigame/images/8/8f/The_Chain.png/revision/latest/scale-to-width-down/400?cb=20170418160854",
+      "The Strap": "https://static.wikia.nocookie.net/furigame/images/7/72/The_Strap_is_defeated.png/revision/latest/scale-to-width-down/400?cb=20201020060631",
+      "The Line": "https://static.wikia.nocookie.net/furigame/images/7/7a/The_line.jpg/revision/latest/scale-to-width-down/400?cb=20170828073626",
+      "The Scale": "https://static.wikia.nocookie.net/furigame/images/c/c3/The_Scale_6.jpg/revision/latest/scale-to-width-down/400?cb=20220910094126",
+      "The Burst": "https://static.wikia.nocookie.net/furigame/images/f/fe/The_Burst_2.jpg/revision/latest/scale-to-width-down/400?cb=20220910094042",
+      "The Hand": "https://static.wikia.nocookie.net/furigame/images/a/ae/The_Hand_3.jpg/revision/latest/scale-to-width-down/400?cb=20220910094110",
+      "The Song": "https://static.wikia.nocookie.net/furigame/images/1/1c/The_Song_2.jpg/revision/latest/scale-to-width-down/400?cb=20220910094131",
+      "The Beat": "https://static.wikia.nocookie.net/furigame/images/3/33/The_Beat_3.jpg/revision/latest/scale-to-width-down/400?cb=20220910094039"
+    }
+  },
+  {
+    "appid": 283640,
+    "name": "Salt and Sanctuary",
+    "wiki": "saltandsanctuary",
+    "bosses": [
+      "The Unspeakable Deep",
+      "Kraekan Wyrm",
+      "The Queen of Smiles",
+      "Sodden Knight",
+      "The Mad Alchemist",
+      "The Third Inquisitor",
+      "The Bloodbirds",
+      "Gaius the Mad",
+      "The Witch of the Lake",
+      "The Nameless God"
+    ],
+    "hard": [
+      "The Nameless God",
+      "The Queen of Smiles"
+    ]
+  },
+  {
+    "appid": 774361,
+    "name": "Blasphemous",
+    "wiki": "blasphemous",
+    "bosses": [
+      "Warden of the Silent Sorrow",
+      "Ten Piedad",
+      "Tres Angustias",
+      "Esdras",
+      "Our Lady of the Charred Visage",
+      "Quirce",
+      "Crisanta",
+      "Exposito",
+      "Melquiades",
+      "Perpetva",
+      "Escribar",
+      "Isidora",
+      "The Amanecidas"
+    ],
+    "hard": [
+      "The Amanecidas",
+      "Isidora",
+      "Escribar"
+    ]
+  },
+  {
+    "appid": 2114740,
+    "name": "Blasphemous 2",
+    "wiki": "blasphemous",
+    "bosses": [
+      "Faceless One",
+      "Radames",
+      "Orospina",
+      "Benedicta",
+      "Afilaor",
+      "Odon",
+      "Sinodo",
+      "Eviterno",
+      "Lesmes",
+      "Infanta"
+    ],
+    "hard": [
+      "Infanta",
+      "Eviterno"
+    ]
+  },
+  {
+    "appid": 1057090,
+    "name": "Ori and the Will of the Wisps",
+    "wiki": "ori",
+    "bosses": [
+      "Howl",
+      "Mora",
+      "Kwolok",
+      "Shriek",
+      "Willow's End Sentinel"
+    ],
+    "img": {
+      "Howl": "https://static.wikia.nocookie.net/oriandtheblindforest/images/1/19/Ori-and-the-will-of-the-wisps-howl_silentwoods.jpg/revision/latest/scale-to-width-down/400?cb=20200322062401",
+      "Mora": "https://static.wikia.nocookie.net/oriandtheblindforest/images/4/41/Tyler-hunter-morarenderhero.jpg/revision/latest/scale-to-width-down/400?cb=20200503205849",
+      "Shriek": "https://static.wikia.nocookie.net/oriandtheblindforest/images/1/13/Mikhail-rakhmatullin-shriek-flying-1-2.jpg/revision/latest/scale-to-width-down/400?cb=20200402003136",
+      "Willow's End Sentinel": "https://static.wikia.nocookie.net/oriandtheblindforest/images/c/ca/Mikhail-rakhmatullin-mural-spiritwillow-withered.jpg/revision/latest/scale-to-width-down/400?cb=20201106223135"
+    }
+  },
+  {
+    "appid": 1593500,
+    "name": "God of War",
+    "wiki": "godofwar",
+    "bosses": [
+      "Baldur",
+      "Dauði Hruðr",
+      "Magni",
+      "Modi",
+      "Sigrún",
+      "Gunnr",
+      "Eir",
+      "Hræzlyr",
+      "Thamur"
+    ],
+    "hard": [
+      "Sigrún"
+    ]
+  },
+  {
+    "appid": 2322010,
+    "name": "God of War Ragnarök",
+    "wiki": "godofwar",
+    "bosses": [
+      "Thor",
+      "Freya",
+      "Heimdall",
+      "Garm",
+      "Odin",
+      "Hrimthur",
+      "Gná",
+      "Surtr",
+      "Hrólf Kraki",
+      "Níðhöggr"
+    ],
+    "hard": [
+      "Gná",
+      "Hrólf Kraki"
+    ]
+  },
+  {
+    "appid": 601150,
+    "name": "Devil May Cry 5",
+    "wiki": "devilmaycry",
+    "bosses": [
+      "Goliath",
+      "Artemis",
+      "Cavaliere Angelo",
+      "Elder Geryon Knight",
+      "Gilgamesh",
+      "Malphas",
+      "King Cerberus",
+      "Urizen",
+      "Vergil",
+      "Nidhogg"
+    ],
+    "hard": [
+      "Vergil",
+      "Urizen"
+    ]
+  },
+  {
+    "appid": 692850,
+    "name": "Bloodstained: Ritual of the Night",
+    "wiki": "bloodstained",
+    "bosses": [
+      "Vepar",
+      "Zangetsu",
+      "Bloodless",
+      "Orlok Dracule",
+      "Valac",
+      "Andrealphus",
+      "Craftwork",
+      "Doppelganger",
+      "Gremory",
+      "Bathin",
+      "Dominique",
+      "Valefar",
+      "Gebel",
+      "Alfred"
+    ],
+    "hard": [
+      "Gebel",
+      "Dominique",
+      "Zangetsu"
+    ]
+  },
+  {
+    "appid": 1888160,
+    "name": "Armored Core VI: Fires of Rubicon",
+    "wiki": "armoredcore",
+    "bosses": [
+      "AH12: HC Helicopter",
+      "Balteus",
+      "Juggernaut",
+      "Smart Cleaner",
+      "Sea Spider",
+      "Ice Worm",
+      "Ayre",
+      "Enforcement System",
+      "Iguazu",
+      "Handler Walter",
+      "IBIS Series CEL 240",
+      "Raven"
+    ],
+    "hard": [
+      "Balteus",
+      "IBIS Series CEL 240",
+      "Raven",
+      "Handler Walter"
+    ],
+    "img": {
+      "Iguazu": "https://static.wikia.nocookie.net/armoredcore/images/a/a6/Screenshot_ACVI_G5_Iguazu_Garage_Chapter_1_View_Low-angle.jpg/revision/latest/scale-to-width-down/400?cb=20231216171308",
+      "Handler Walter": "https://static.wikia.nocookie.net/armoredcore/images/2/2a/AC6_HAL-826_Handler-Walter.jpg/revision/latest/scale-to-width-down/400?cb=20240929045006"
+    }
+  },
+  {
+    "appid": 1649240,
+    "name": "Returnal",
+    "wiki": "returnal",
+    "bosses": [
+      "Phrike",
+      "Ixion",
+      "Nemesis",
+      "Hyperion",
+      "Ophion"
+    ],
+    "hard": [
+      "Ophion",
+      "Hyperion"
+    ]
+  },
+  {
+    "appid": 1817230,
+    "name": "Hi-Fi Rush",
+    "wiki": "hifi-rush",
+    "bosses": [
+      "QA-1MLY",
+      "Rekka",
+      "Korsica",
+      "Mimosa",
+      "Zanzo",
+      "Kale Vandelay",
+      "SBR-1"
+    ],
+    "hard": [
+      "Kale Vandelay"
+    ]
+  },
+  {
+    "appid": 391540,
+    "name": "Undertale",
+    "wiki": "undertale",
+    "bosses": [
+      "Toriel",
+      "Papyrus",
+      "Undyne",
+      "Mettaton",
+      "Asgore",
+      "Flowey",
+      "Sans",
+      "Undyne the Undying",
+      "Asriel Dreemurr",
+      "Muffet"
+    ],
+    "play": "https://deltarunesim.com",
+    "links": {
+      "Toriel": "https://deltarunesim.com/fight/toriel",
+      "Papyrus": "https://deltarunesim.com/fight/papyrus",
+      "Undyne": "https://deltarunesim.com/fight/undyne",
+      "Mettaton": "https://deltarunesim.com/fight/mettaton-ex",
+      "Asgore": "https://deltarunesim.com/fight/asgore",
+      "Flowey": "https://deltarunesim.com/fight/photoshop-flowey",
+      "Sans": "https://deltarunesim.com/fight/sans",
+      "Undyne the Undying": "https://deltarunesim.com/fight/undyne-the-undying",
+      "Asriel Dreemurr": "https://deltarunesim.com/fight/asriel",
+      "Muffet": "https://deltarunesim.com/fight/muffet"
+    },
+    "hard": [
+      "Undyne the Undying",
+      "Asriel Dreemurr"
+    ],
+    "fav": true,
+    "img": {
+      "Toriel": "https://static.wikia.nocookie.net/undertale/images/b/b6/Toriel_artwork_suicide_comparison.png/revision/latest?cb=20200602012856",
+      "Papyrus": "https://static.wikia.nocookie.net/undertale/images/a/ac/Papyrus_tarot.png/revision/latest/scale-to-width-down/400?cb=20160422222825",
+      "Undyne": "https://static.wikia.nocookie.net/undertale/images/5/5f/Undyne_screenshot_dying.png/revision/latest/scale-to-width-down/400?cb=20201107164852",
+      "Mettaton": "https://static.wikia.nocookie.net/undertale/images/6/69/Mettaton_battle_Froggit_shirt.png/revision/latest?cb=20151202035420",
+      "Flowey": "https://static.wikia.nocookie.net/undertale/images/d/d8/Photoshop_Flowey_battle_static.png/revision/latest/scale-to-width-down/400?cb=20151226194947",
+      "Sans": "https://static.wikia.nocookie.net/undertale/images/9/93/Sans._soundtrack.png/revision/latest/scale-to-width-down/400?cb=20151104170644",
+      "Undyne the Undying": "https://static.wikia.nocookie.net/undertale/images/b/b8/Undyne_tarot_Undying.png/revision/latest?cb=20161001011658"
+    }
+  },
+  {
+    "appid": 1671210,
+    "name": "Deltarune",
+    "wiki": "deltarune",
+    "bosses": [
+      "Lancer",
+      "K. Round",
+      "Jevil",
+      "King",
+      "Queen",
+      "Berdly",
+      "Spamton NEO",
+      "Giga Queen",
+      "Tenna",
+      "Knight",
+      "Gerson",
+      "Flowery"
+    ],
+    "play": "https://deltarunesim.com",
+    "links": {
+      "Lancer": "https://deltarunesim.com/fight/lancer",
+      "K. Round": "https://deltarunesim.com/fight/k-round",
+      "Jevil": "https://deltarunesim.com/fight/jevil",
+      "King": "https://deltarunesim.com/fight/king",
+      "Queen": "https://deltarunesim.com/fight/queen",
+      "Berdly": "https://deltarunesim.com/fight/berdly",
+      "Spamton NEO": "https://deltarunesim.com/fight/spamton-neo",
+      "Giga Queen": "https://deltarunesim.com/fight/giga-queen",
+      "Tenna": "https://deltarunesim.com/fight/tenna",
+      "Knight": "https://deltarunesim.com/fight/roaring-knight",
+      "Gerson": "https://deltarunesim.com/fight/hammer-of-justice",
+      "Flowery": "https://deltarunesim.com/fight/flowery"
+    },
+    "hard": [
+      "Jevil",
+      "Spamton NEO",
+      "Knight",
+      "Gerson"
+    ],
+    "impossible": [
+      "Spamton NEO",
+      "Knight",
+      "Flowery"
+    ],
+    "fav": true,
+    "img": {
+      "Flowery": "Omega Flowery",
+      "Jevil": "https://static.wikia.nocookie.net/deltarune/images/1/15/JEVIL.jpg/revision/latest/scale-to-width-down/400?cb=20251127223725",
+      "Queen": "https://static.wikia.nocookie.net/deltarune/images/7/7b/GIGA_Queen_battle_missile.png/revision/latest?cb=20220213052338",
+      "Berdly": "https://static.wikia.nocookie.net/deltarune/images/e/e7/Berdly_artwork_LINE_sticker.png/revision/latest?cb=20240209002956",
+      "Spamton NEO": "https://static.wikia.nocookie.net/deltarune/images/b/bd/Spamton_battle_giant.png/revision/latest/scale-to-width-down/400?cb=20220224131324"
+    }
+  },
+  {
+    "appid": 632360,
+    "name": "Risk of Rain 2",
+    "wiki": "riskofrain2",
+    "bosses": [
+      "Mithrix",
+      "Voidling",
+      "False Son",
+      "Beetle Queen",
+      "Stone Titan",
+      "Clay Dunestrider",
+      "Wandering Vagrant",
+      "Grovetender",
+      "Imp Overlord",
+      "Solus Control Unit"
+    ],
+    "hard": [
+      "Mithrix",
+      "Voidling",
+      "False Son"
+    ],
+    "impossible": [
+      "Mithrix"
+    ]
+  },
+  {
+    "appid": 257850,
+    "name": "Hyper Light Drifter",
+    "wiki": "hyperlightdrifter",
+    "bosses": [
+      "Toad King",
+      "Hierophant",
+      "Rifle Lord",
+      "Fanatic",
+      "Alucard",
+      "Mountain Golem",
+      "Abyss Swordsman",
+      "The Judgement"
+    ],
+    "hard": [
+      "The Judgement"
+    ]
+  },
+  {
+    "appid": 894020,
+    "name": "Death's Door",
+    "wiki": "deathsdoor",
+    "bosses": [
+      "Demonic Forest Spirit",
+      "Guardian of the Door",
+      "Betty",
+      "The Frog King",
+      "The Urn Witch",
+      "The Grey Crow",
+      "Lord of Doors"
+    ],
+    "hard": [
+      "Lord of Doors"
+    ],
+    "img": {
+      "Betty": "https://static.wikia.nocookie.net/deaths-door-game/images/c/c3/Betty.png/revision/latest/scale-to-width-down/400?cb=20230312174212"
+    }
+  },
+  {
+    "appid": 553420,
+    "name": "TUNIC",
+    "wiki": "tunic",
+    "bosses": [
+      "Guard Captain",
+      "Garden Knight",
+      "Siege Engine",
+      "Librarian",
+      "Boss Scavenger",
+      "The Heir"
+    ],
+    "hard": [
+      "The Heir"
+    ]
+  },
+  {
+    "appid": 678960,
+    "name": "Code Vein",
+    "wiki": "codevein",
+    "bosses": [
+      "Queen's Knight",
+      "Butterfly of Delirium",
+      "Juggernaut",
+      "Cannoneer and Executioner",
+      "Invading Executioner",
+      "Argent Wolf Knight",
+      "Successor of the Ribcage",
+      "Gilded Hunter",
+      "Blade Bearer",
+      "Queen"
+    ],
+    "img": {
+      "Butterfly of Delirium": "https://static0.fextralifeimages.com/file/codevein/c/ca/Butterfly-of-delirium-code-vein-wiki-boss.png?version=071c8f2c65ed7402b4656edc7acb0350",
+      "Juggernaut": "https://static0.fextralifeimages.com/file/codevein/e/e9/Juggernaut-gift-code-vein-wiki-guide.png?version=c3ce66f60a0488764a4ff3cd62895da3",
+      "Invading Executioner": "https://static0.fextralifeimages.com/file/codevein/2/25/Invading-executioner-boss-wiki.png?version=d61f58bb4c6fe4a6d53bd1c3bd2ca289",
+      "Blade Bearer": "https://static0.fextralifeimages.com/file/codevein/d/d1/Blade-bearer-boss-code-vein-wiki-guide-300px.png?version=dfb5b71808178169d693be58a90e0522"
+    }
+  },
+  {
+    "appid": 1110910,
+    "name": "Mortal Shell",
+    "wiki": "mortalshell",
+    "bosses": [
+      "Grisha",
+      "Hadern",
+      "Imrod the Immortal",
+      "Tarsus the First Martyr",
+      "Crucix",
+      "Ven Noctivagant",
+      "Unchained Nameless"
+    ],
+    "hard": [
+      "Unchained Nameless"
+    ]
+  },
+  {
+    "appid": 1172380,
+    "name": "Star Wars Jedi: Fallen Order",
+    "wiki": "starwars",
+    "bosses": [
+      "Second Sister",
+      "Ninth Sister",
+      "Oggdo Bogdo",
+      "Taron Malicos",
+      "Darth Vader",
+      "Spider Droid"
+    ],
+    "hard": [
+      "Darth Vader",
+      "Taron Malicos"
+    ],
+    "img": {
+      "Second Sister": "https://static.wikia.nocookie.net/starwars/images/b/bd/SecondSister-Databank.jpg/revision/latest/scale-to-width-down/400?cb=20251019223120",
+      "Spider Droid": "https://static.wikia.nocookie.net/starwars/images/8/85/Homingspiderdroid_negvv.png/revision/latest/scale-to-width-down/400?cb=20170411031238"
+    }
+  },
+  {
+    "appid": 1774580,
+    "name": "Star Wars Jedi: Survivor",
+    "wiki": "starwars",
+    "bosses": [
+      "Rayvis",
+      "Dagan Gera",
+      "Bode Akuna",
+      "Spawn of Oggdo",
+      "Gorgara",
+      "Rancor",
+      "Skriton",
+      "Caij Vanda"
+    ],
+    "hard": [
+      "Dagan Gera",
+      "Rayvis"
+    ]
+  },
+  {
+    "appid": 2050650,
+    "name": "Resident Evil 4 (2023)",
+    "wiki": "residentevil",
+    "bosses": [
+      "Del Lago",
+      "El Gigante",
+      "Osmund Saddler",
+      "Ramón Salazar",
+      "Jack Krauser",
+      "Verdugo",
+      "Bitores Méndez",
+      "Garrador"
+    ]
+  },
+  {
+    "appid": 1196590,
+    "name": "Resident Evil Village",
+    "wiki": "residentevil",
+    "bosses": [
+      "Alcina Dimitrescu",
+      "Donna Beneviento",
+      "Salvatore Moreau",
+      "Karl Heisenberg",
+      "Mother Miranda",
+      "Urias"
+    ]
+  },
+  {
+    "appid": 883710,
+    "name": "Resident Evil 2 (2019)",
+    "wiki": "residentevil",
+    "bosses": [
+      "William Birkin",
+      "Super Tyrant",
+      "Mr. X",
+      "G-Adult",
+      "Alligator"
+    ]
+  },
+  {
+    "appid": 292030,
+    "name": "The Witcher 3: Wild Hunt",
+    "wiki": "witcher",
+    "bosses": [
+      "Royal Griffin",
+      "Leshen",
+      "Imlerith",
+      "Caranthir",
+      "Eredin",
+      "Olgierd von Everec",
+      "Detlaff van der Eretein",
+      "Toad Prince",
+      "Imperial Griffin"
+    ],
+    "img": {
+      "Eredin": "https://static.wikia.nocookie.net/witcher/images/e/eb/The_Witcher_3_Wild_Hunt-Eredin.jpg/revision/latest/scale-to-width-down/400?cb=20160508062727"
+    }
+  },
+  {
+    "appid": 1462040,
+    "name": "Final Fantasy VII Remake Intergrade",
+    "wiki": "finalfantasy",
+    "bosses": [
+      "Scorpion Sentinel",
+      "Airbuster",
+      "Abzu",
+      "Hell House",
+      "Reno",
+      "Rufus Shinra",
+      "Jenova Dreamweaver",
+      "Sephiroth",
+      "Pride and Joy",
+      "Whisper Harbinger"
+    ],
+    "hard": [
+      "Pride and Joy",
+      "Sephiroth"
+    ],
+    "img": {
+      "Airbuster": "https://static.wikia.nocookie.net/finalfantasy/images/0/09/Airbuster_from_FFVII_Remake_render.png/revision/latest/scale-to-width-down/400?cb=20200507175742",
+      "Abzu": "https://static.wikia.nocookie.net/finalfantasy/images/6/6c/Abzu_from_FFVII_Remake_render.png/revision/latest/scale-to-width-down/400?cb=20200507181541",
+      "Hell House": "https://static.wikia.nocookie.net/finalfantasy/images/b/b5/Hell_House_FFVIIR_from_FFBE_enemy_sprite.png/revision/latest?cb=20250603213051",
+      "Rufus Shinra": "https://static.wikia.nocookie.net/finalfantasy/images/3/35/Rufus_Shinra_Costume.png/revision/latest/scale-to-width-down/400?cb=20211214014523",
+      "Sephiroth": "https://static.wikia.nocookie.net/finalfantasy/images/9/9c/FFVIIR_Sephiroth_in_Meteor_vision.png/revision/latest/scale-to-width-down/400?cb=20200328002500"
+    }
+  },
+  {
+    "appid": 2515020,
+    "name": "Final Fantasy XVI",
+    "wiki": "finalfantasy",
+    "bosses": [
+      "Garuda",
+      "Titan",
+      "Bahamut",
+      "Odin",
+      "Ramuh",
+      "Leviathan",
+      "Ultima",
+      "Benedikta Harman",
+      "Hugo Kupka",
+      "Barnabas Tharmr"
+    ],
+    "img": {
+      "Garuda": "https://static.wikia.nocookie.net/finalfantasy/images/0/09/Garuda_FFXVI_from_FFBE_enemy_sprite.png/revision/latest?cb=20250730145853",
+      "Titan": "https://static.wikia.nocookie.net/finalfantasy/images/9/98/Titan_from_FFXVI_artwork.png/revision/latest/scale-to-width-down/400?cb=20230502080629",
+      "Bahamut": "-",
+      "Odin": "https://static.wikia.nocookie.net/finalfantasy/images/4/4d/Odin_from_FFXVI_ss_%282%29.png/revision/latest/scale-to-width-down/400?cb=20220604040216",
+      "Ramuh": "-",
+      "Leviathan": "-",
+      "Ultima": "-"
+    }
+  },
+  {
+    "appid": 460790,
+    "name": "Bayonetta",
+    "wiki": "bayonetta",
+    "bosses": [
+      "Fortitudo",
+      "Temperantia",
+      "Sapientia",
+      "Iustitia",
+      "Jeanne",
+      "Father Balder",
+      "Jubileus"
+    ],
+    "hard": [
+      "Jubileus",
+      "Jeanne"
+    ]
+  },
+  {
+    "appid": 235460,
+    "name": "Metal Gear Rising: Revengeance",
+    "wiki": "metalgear",
+    "bosses": [
+      "Metal Gear RAY",
+      "Blade Wolf",
+      "Mistral",
+      "Monsoon",
+      "Sundowner",
+      "Jetstream Sam",
+      "Metal Gear EXCELSUS",
+      "Steven Armstrong"
+    ],
+    "hard": [
+      "Steven Armstrong",
+      "Jetstream Sam"
+    ],
+    "img": {
+      "Metal Gear EXCELSUS": "https://static.wikia.nocookie.net/metalgear/images/5/59/20130515104244_metalGearExcelsus_01.png/revision/latest/scale-to-width-down/400?cb=20130519011845",
+      "Steven Armstrong": "https://static.wikia.nocookie.net/metalgear/images/9/98/ArmstrongPortraitCigar.png/revision/latest/scale-to-width-down/400?cb=20220711113900"
+    }
+  },
+  {
+    "appid": 1313140,
+    "name": "Cult of the Lamb",
+    "wiki": "cult-of-the-lamb",
+    "bosses": [
+      "Leshy",
+      "Heket",
+      "Kallamar",
+      "Shamura",
+      "The One Who Waits"
+    ],
+    "hard": [
+      "The One Who Waits"
+    ],
+    "img": {
+      "Leshy": "https://static.wikia.nocookie.net/cult-of-the-lamb/images/2/2c/Leshy.png/revision/latest/scale-to-width-down/400?cb=20220812175931"
+    }
+  },
+  {
+    "appid": 1369630,
+    "name": "ENDER LILIES: Quietus of the Knights",
+    "wiki": "enderlilies",
+    "bosses": [
+      "Gerrod, the Elder Warrior",
+      "Siegrid, the Dark Witch",
+      "Ulv, the Mad Knight",
+      "Hoenir, Keeper of the Abyss",
+      "Fretia, the Witch's Fury",
+      "Guardian Silva",
+      "Faden, the Heretic",
+      "Blighted Lily",
+      "Eleine"
+    ],
+    "hard": [
+      "Eleine",
+      "Blighted Lily"
+    ]
+  },
+  {
+    "appid": 1809540,
+    "name": "Nine Sols",
+    "wiki": "ninesols",
+    "bosses": [
+      "Yingzhao",
+      "Goumang",
+      "Yanlao",
+      "Jiequan",
+      "Lady Ethereal",
+      "Ji",
+      "Fuxi",
+      "Nuwa",
+      "Eigong"
+    ],
+    "hard": [
+      "Eigong",
+      "Ji",
+      "Lady Ethereal"
+    ],
+    "impossible": [
+      "Eigong"
+    ],
+    "img": {
+      "Goumang": "https://static.wikia.nocookie.net/ninesols/images/e/e8/Portrait_GouMang.png/revision/latest/scale-to-width-down/400?cb=20230518143223"
+    }
+  },
+  {
+    "appid": 3489700,
+    "name": "Stellar Blade",
+    "wiki": "stellarblade",
+    "bosses": [
+      "Abaddon",
+      "Gigas",
+      "Corrupter",
+      "Stalker",
+      "Juggernaut",
+      "Tachy",
+      "Belial",
+      "Raven",
+      "Elder Naytiba"
+    ],
+    "hard": [
+      "Raven",
+      "Elder Naytiba"
+    ]
+  },
+  {
+    "appid": 1448440,
+    "name": "Wo Long: Fallen Dynasty",
+    "wiki": "wolong",
+    "bosses": [
+      "Zhang Liang",
+      "Lu Bu",
+      "Zhang Bao",
+      "Zhang Jiao",
+      "Yu Ji",
+      "Dong Zhuo",
+      "Hu Zhen",
+      "Yuan Shao",
+      "Zuo Ci"
+    ],
+    "hard": [
+      "Lu Bu",
+      "Zuo Ci"
+    ],
+    "img": {
+      "Zhang Liang": "https://static0.fextralifeimages.com/file/wolong/8/85/Zhang_liang_characters_wo_long_fallen_dynasty_wiki_guide_300px.png?version=7d63d1e2a4b32bf6ef10e695da0e9c6b",
+      "Zhang Bao": "https://static0.fextralifeimages.com/file/wolong/7/7a/Zhang_bao_characters_wo_long_fallen_dynasty_wiki_guide_300px.png?version=27bf0555cecac22c670af1dfc6467dbb",
+      "Zhang Jiao": "https://static0.fextralifeimages.com/file/wolong/e/eb/Zhang_jiao_characters_wo_long_fallen_dynasty_wiki_guide_300px.png?version=73e298687499dc499110137b67501944"
+    }
+  },
+  {
+    "appid": 2680010,
+    "name": "The First Berserker: Khazan",
+    "wiki": "khazan",
+    "bosses": [
+      "Blade Phantom",
+      "Hismar",
+      "Yetuga",
+      "Hilde",
+      "Viper",
+      "Ozma",
+      "Kaiser",
+      "Nidhogg",
+      "Edgar"
+    ],
+    "hard": [
+      "Hismar",
+      "Nidhogg"
+    ]
+  },
+  {
+    "appid": 782330,
+    "name": "DOOM Eternal",
+    "wiki": "doom",
+    "bosses": [
+      "Doom Hunter",
+      "Gladiator",
+      "Marauder",
+      "Khan Maykr",
+      "Icon of Sin",
+      "The Dark Lord"
+    ],
+    "hard": [
+      "The Dark Lord",
+      "Icon of Sin"
+    ],
+    "img": {
+      "Doom Hunter": "https://static.wikia.nocookie.net/doom/images/0/08/Doomhunter.jpg/revision/latest/scale-to-width-down/400?cb=20180815023837"
+    }
+  },
+  {
+    "appid": 1139900,
+    "name": "Ghostrunner",
+    "wiki": "ghostrunner",
+    "bosses": [
+      "Hel",
+      "Mara",
+      "The Architect",
+      "Gatekeeper"
+    ]
+  },
+  {
+    "appid": 262060,
+    "name": "Darkest Dungeon",
+    "wiki": "darkestdungeon",
+    "bosses": [
+      "Necromancer Apprentice",
+      "The Prophet",
+      "The Hag",
+      "The Siren",
+      "The Swine Prince",
+      "The Collector",
+      "Shuffling Horror",
+      "Brigand Pounder",
+      "Heart of Darkness"
+    ],
+    "hard": [
+      "Heart of Darkness"
+    ]
+  },
+  {
+    "appid": 1817070,
+    "name": "Marvel's Spider-Man Remastered",
+    "wiki": "marvelsspiderman",
+    "bosses": [
+      "Wilson Fisk",
+      "Shocker",
+      "Rhino",
+      "Scorpion",
+      "Vulture",
+      "Electro",
+      "Mister Negative",
+      "Doctor Octopus",
+      "Tombstone"
+    ]
+  },
+  {
+    "appid": 589510,
+    "name": "Shovel Knight: Treasure Trove",
+    "wiki": "shovelknight",
+    "bosses": [
+      "Black Knight",
+      "King Knight",
+      "Specter Knight",
+      "Plague Knight",
+      "Treasure Knight",
+      "Mole Knight",
+      "Tinker Knight",
+      "Propeller Knight",
+      "Polar Knight",
+      "The Enchantress"
+    ],
+    "hard": [
+      "The Enchantress"
+    ]
+  },
+  {
+    "appid": 297130,
+    "name": "Titan Souls",
+    "wiki": "titansouls",
+    "bosses": [
+      "Gol-Set",
+      "Eyecube",
+      "Brainfreeze",
+      "Avarice",
+      "Knight Elhanan",
+      "Yeti",
+      "Stratus",
+      "Mole",
+      "Onyx",
+      "Lungfish",
+      "The Soul"
+    ],
+    "hard": [
+      "The Soul",
+      "Lungfish"
+    ]
+  },
+  {
+    "appid": "kirby-forgotten-land",
+    "name": "Kirby and the Forgotten Land",
+    "wiki": "kirby",
+    "bosses": [
+      "Gorimondo",
+      "Clawroline",
+      "Tropic Woods",
+      "King Dedede",
+      "Sillydillo",
+      "Leongar",
+      "Fecto Forgo",
+      "Fecto Elfilis",
+      "Forgo Dedede",
+      "Morpho Knight",
+      "Chaos Elfilis"
+    ],
+    "hard": [
+      "Chaos Elfilis",
+      "Morpho Knight"
+    ],
+    "fav": true,
+    "impossible": [
+      "Chaos Elfilis"
+    ],
+    "cover": "https://static.wikia.nocookie.net/kirby/images/4/4d/KatFL_box_art.jpg/revision/latest/scale-to-width-down/370?cb=20250505165246&path-prefix=en",
+    "img": {
+      "King Dedede": "https://static.wikia.nocookie.net/kirby/images/4/4c/KatFL_King_Dedede_1.jpg/revision/latest/scale-to-width-down/500?path-prefix=en"
+    }
+  }
+]

@@ -1,0 +1,279 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { prepareBoss, bossResult, exeOf, setupStatus, setupInstall, syncKeys } = require('../src/prep.js');
+const { findInstallDir } = require('../src/steam.js');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bf-'));
+// A fake PC: game folders by appid, a Documents folder, and our shipped mods (with a stand-in .tmod).
+function pc(games = {}) {
+  const modsSrc = tmp();
+  fs.cpSync(path.join(__dirname, '..', 'src', 'mods', 'isaac'), path.join(modsSrc, 'isaac'), { recursive: true });
+  fs.mkdirSync(path.join(modsSrc, 'terraria'));
+  fs.writeFileSync(path.join(modsSrc, 'terraria', 'BossFall.tmod'), 'TMOD');
+  fs.mkdirSync(path.join(modsSrc, 'cuphead'));
+  fs.writeFileSync(path.join(modsSrc, 'cuphead', 'BossFall.dll'), 'DLL');
+  fs.mkdirSync(path.join(modsSrc, 'silksong'));
+  fs.writeFileSync(path.join(modsSrc, 'silksong', 'BossFall.dll'), 'SILK');
+  fs.mkdirSync(path.join(modsSrc, 'gungeon'));
+  fs.writeFileSync(path.join(modsSrc, 'gungeon', 'BossFall.dll'), 'ETG');
+  fs.mkdirSync(path.join(modsSrc, 'bepinex', 'BepInEx', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(modsSrc, 'bepinex', 'winhttp.dll'), 'PROXY');
+  fs.writeFileSync(path.join(modsSrc, 'bepinex', 'BepInEx', 'core', 'BepInEx.dll'), 'BEPINEX');
+  return { gameDir: id => games[id] || null, docs: tmp(), modsSrc };
+}
+const isaacDir = () => { const d = tmp(); fs.mkdirSync(path.join(d, 'mods')); return d; };
+
+test('Isaac: prepare installs the mod and writes the boss for every save slot, with an expiry', () => {
+  const game = isaacDir(), ctx = pc({ 250900: game });
+  const r = prepareBoss(ctx, '250900', "Mom's Heart");
+  assert.match(r.msg, /Mom's Heart/);
+  assert.strictEqual(r.launch, undefined); // launched the usual way
+  assert.ok(fs.existsSync(path.join(game, 'mods', 'bossfall', 'main.lua')));
+  for (const n of [1, 2, 3]) {
+    const req = JSON.parse(fs.readFileSync(path.join(game, 'data', 'bossfall', `save${n}.dat`), 'utf8'));
+    assert.strictEqual(req.boss, "Mom's Heart");
+    assert.ok(req.until > Date.now() / 1000 && req.until < Date.now() / 1000 + 3600);
+  }
+  assert.strictEqual(exeOf('250900'), 'isaac-ng.exe');
+});
+
+test('prepare ignores games without a mod and refuses a wrong Isaac folder', () => {
+  assert.strictEqual(prepareBoss(pc(), '1245620', 'Margit'), null);
+  assert.throws(() => prepareBoss(pc({ 250900: tmp() }), '250900', 'Mom'), /introuvable/);
+});
+
+test('every Isaac boss of the list is known to the mod', () => {
+  const lua = fs.readFileSync(path.join(__dirname, '..', 'src', 'mods', 'isaac', 'main.lua'), 'utf8');
+  const isaac = require('../src/bosses.json').find(g => String(g.appid) === '250900');
+  for (const b of isaac.bosses) assert.ok(lua.includes(`["${b}"]`), b);
+});
+
+test('every Terraria boss of the list is known to the mod', () => {
+  const cs = fs.readFileSync(path.join(__dirname, '..', 'mods-src', 'terraria', 'BossFall', 'Fights.cs'), 'utf8');
+  const terraria = require('../src/bosses.json').find(g => String(g.appid) === '105600');
+  for (const b of terraria.bosses) assert.ok(cs.includes(`Name = "${b}"`), b);
+});
+
+test('Isaac: result reads the win or the game over once, for the right boss only', () => {
+  const game = isaacDir(), ctx = pc({ 250900: game }), data = path.join(game, 'data', 'bossfall');
+  fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(data, 'save2.dat'), JSON.stringify({ done: 'Mom' }));
+  assert.strictEqual(bossResult(ctx, '250900', 'Satan'), null);
+  assert.strictEqual(bossResult(ctx, '250900', 'Mom'), 'won');
+  assert.strictEqual(bossResult(ctx, '250900', 'Mom'), null); // consumed
+  fs.writeFileSync(path.join(data, 'save1.dat'), JSON.stringify({ lost: 'Mom' }));
+  assert.strictEqual(bossResult(ctx, '250900', 'Mom'), 'lost');
+});
+
+test('Terraria: prepare needs tModLoader, installs + enables the mod without touching other mods, launches tModLoader', () => {
+  assert.throws(() => prepareBoss(pc(), '105600', 'Plantera'), /tModLoader/);
+  const ctx = pc({ 1281930: tmp() });
+  const mods = path.join(ctx.docs, 'My Games', 'Terraria', 'tModLoader', 'Mods');
+  fs.mkdirSync(mods, { recursive: true });
+  fs.writeFileSync(path.join(mods, 'enabled.json'), JSON.stringify(['CalamityMod']));
+  const r = prepareBoss(ctx, '105600', 'Plantera');
+  assert.strictEqual(r.launch, '1281930');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(mods, 'enabled.json'), 'utf8')), ['CalamityMod', 'BossFall']);
+  assert.strictEqual(fs.readFileSync(path.join(mods, 'BossFall.tmod'), 'utf8'), 'TMOD');
+  const req = JSON.parse(fs.readFileSync(path.join(ctx.docs, 'My Games', 'Terraria', 'tModLoader', 'BossFall', 'request.json'), 'utf8'));
+  assert.strictEqual(req.boss, 'Plantera');
+  prepareBoss(ctx, '105600', 'Plantera'); // enabling twice doesn't duplicate
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(mods, 'enabled.json'), 'utf8')), ['CalamityMod', 'BossFall']);
+});
+
+test('Terraria: result reads result.json once', () => {
+  const ctx = pc({ 1281930: tmp() });
+  prepareBoss(ctx, '105600', 'Golem');
+  fs.writeFileSync(path.join(ctx.docs, 'My Games', 'Terraria', 'tModLoader', 'BossFall', 'result.json'), JSON.stringify({ lost: 'Golem' }));
+  assert.strictEqual(bossResult(ctx, '105600', 'Golem'), 'lost');
+  assert.strictEqual(bossResult(ctx, '105600', 'Golem'), null);
+  assert.strictEqual(exeOf('105600'), null); // the mod closes the game itself
+});
+
+test('setup: lists what is missing and installs mods only where the game is there', () => {
+  const game = isaacDir(), ctx = pc({ 250900: game }); // Isaac yes, tModLoader no
+  const get = id => setupStatus(ctx).find(g => g.appid === id).items;
+  assert.strictEqual(get('250900')[0].ok, true);
+  assert.strictEqual(get('105600')[0].ok, false);
+  assert.strictEqual(get('250900')[1].ok, false);
+  assert.deepStrictEqual(setupInstall(ctx), []);
+  assert.strictEqual(get('250900')[1].ok, true);   // Isaac mod installed
+  assert.strictEqual(get('105600')[1].ok, false);  // no tModLoader: nothing copied
+  assert.ok(get('105600')[0].steam);               // offered through Steam
+});
+
+test('Terraria launches normally while its mod is not built', () => {
+  const ctx = pc({ 1281930: tmp() });
+  fs.rmSync(path.join(ctx.modsSrc, 'terraria', 'BossFall.tmod'));
+  assert.strictEqual(prepareBoss(ctx, '105600', 'Plantera'), null);
+  assert.ok(!setupStatus(ctx).some(g => g.appid === '105600'));
+});
+
+test('syncKeys: tModLoader gets the player\'s Terraria binds, and ZQSD on AZERTY', () => {
+  const d = tmp(), van = path.join(d, 'van.json'), tml = path.join(d, 'tml.json');
+  const prof = (up, left, heal) => ({ 'Mouse And Keyboard': { Up: [up], Left: [left], Down: ['S'], QuickHeal: [heal] },
+    'Mouse And Keyboard UI': { Up: [up, 'Up'], Left: [left, 'Left'] }, Gamepad: { QuickMount: ['A'] } });
+  fs.writeFileSync(van, JSON.stringify({ 'Selected Profile': 'Custom', Custom: prof('W', 'A', 'F') }));
+  fs.writeFileSync(tml, JSON.stringify({ 'Selected Profile': 'Redigit\'s Pick', Custom: prof('W', 'A', 'H'), 'Redigit\'s Pick': prof('W', 'A', 'H') }));
+  syncKeys(van, tml, true);
+  const j = JSON.parse(fs.readFileSync(tml, 'utf8'));
+  assert.strictEqual(j['Selected Profile'], 'Custom');
+  assert.deepStrictEqual(j.Custom['Mouse And Keyboard'], { Up: ['Z'], Left: ['Q'], Down: ['S'], QuickHeal: ['F'] }); // own heal key kept
+  assert.deepStrictEqual(j.Custom['Mouse And Keyboard UI'], { Up: ['Z', 'Up'], Left: ['Q', 'Left'] });
+  assert.deepStrictEqual(j.Custom.Gamepad, { QuickMount: ['A'] }); // gamepad untouched
+  syncKeys(van, tml, false); // QWERTY: the player's binds as they are
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(tml, 'utf8')).Custom['Mouse And Keyboard'].Up, ['W']);
+});
+
+test('syncKeys keeps numbers exactly as written (tModLoader crashes on 0 instead of 0.0)', () => {
+  const d = tmp(), van = path.join(d, 'van.json'), tml = path.join(d, 'tml.json');
+  fs.writeFileSync(van, '{}');
+  fs.writeFileSync(tml, '{"Custom": {"Last Launched Version": 279, "Settings": {"Deadzone": 0.0, "Other": 0.25, "Cd": 6}, "Mouse And Keyboard": {"Up": ["W"]}}}');
+  syncKeys(van, tml, true);
+  const txt = fs.readFileSync(tml, 'utf8');
+  assert.match(txt, /"Deadzone": 0\.0,/);
+  assert.match(txt, /"Other": 0\.25,/);
+  assert.match(txt, /"Cd": 6\n/);
+  assert.match(txt, /"Last Launched Version": 279,/);
+  assert.deepStrictEqual(JSON.parse(txt).Custom['Mouse And Keyboard'].Up, ['Z']);
+});
+
+test('Cuphead: installs BepInEx + plugin, writes the request, reads the result once', () => {
+  const game = tmp(); fs.writeFileSync(path.join(game, 'Cuphead.exe'), '');
+  const ctx = pc({ 268910: game });
+  const r = prepareBoss(ctx, '268910', 'The Devil');
+  assert.match(r.msg, /The Devil/);
+  assert.strictEqual(fs.readFileSync(path.join(game, 'winhttp.dll'), 'utf8'), 'PROXY');
+  const plug = path.join(game, 'BepInEx', 'plugins', 'BossFall');
+  assert.strictEqual(fs.readFileSync(path.join(plug, 'BossFall.dll'), 'utf8'), 'DLL');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(plug, 'request.json'), 'utf8')).boss, 'The Devil');
+  fs.writeFileSync(path.join(plug, 'result.json'), JSON.stringify({ done: 'The Devil' }));
+  assert.strictEqual(bossResult(ctx, '268910', 'The Devil'), 'won');
+  assert.strictEqual(bossResult(ctx, '268910', 'The Devil'), null);
+  assert.strictEqual(exeOf('268910'), null); // the plugin closes the game
+});
+
+test('Cuphead: a BepInEx already there (player\'s own mods) is not overwritten', () => {
+  const game = tmp(); fs.writeFileSync(path.join(game, 'Cuphead.exe'), '');
+  fs.mkdirSync(path.join(game, 'BepInEx', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(game, 'BepInEx', 'core', 'BepInEx.dll'), 'THEIRS');
+  prepareBoss(pc({ 268910: game }), '268910', 'King Dice');
+  assert.strictEqual(fs.readFileSync(path.join(game, 'BepInEx', 'core', 'BepInEx.dll'), 'utf8'), 'THEIRS');
+  assert.ok(!fs.existsSync(path.join(game, 'winhttp.dll')));
+});
+
+for (const [appid, mod] of [['268910', 'cuphead'], ['1030300', 'silksong'], ['311690', 'gungeon']]) test(`every ${mod} boss of the list is known to the plugin`, () => {
+  const cs = fs.readFileSync(path.join(__dirname, '..', 'mods-src', mod, 'BossFall', 'Fights.cs'), 'utf8');
+  const game = require('../src/bosses.json').find(g => String(g.appid) === appid);
+  for (const b of game.bosses) assert.ok(cs.includes(`{ "${b}",`), b);
+});
+
+test('Silksong: same BepInEx setup, its own plugin and messages', () => {
+  const game = tmp(); fs.writeFileSync(path.join(game, 'Hollow Knight Silksong.exe'), '');
+  const ctx = pc({ 1030300: game });
+  assert.match(prepareBoss(ctx, '1030300', 'Lace').msg, /Lace/);
+  const plug = path.join(game, 'BepInEx', 'plugins', 'BossFall');
+  assert.strictEqual(fs.readFileSync(path.join(plug, 'BossFall.dll'), 'utf8'), 'SILK');
+  fs.writeFileSync(path.join(plug, 'result.json'), JSON.stringify({ lost: 'Lace' }));
+  assert.strictEqual(bossResult(ctx, '1030300', 'Lace'), 'lost');
+});
+
+test('Enter the Gungeon: same BepInEx setup, its own plugin', () => {
+  const game = tmp(); fs.writeFileSync(path.join(game, 'EtG.exe'), '');
+  const ctx = pc({ 311690: game });
+  assert.match(prepareBoss(ctx, '311690', 'Bullet King').msg, /Bullet King/);
+  const plug = path.join(game, 'BepInEx', 'plugins', 'BossFall');
+  assert.strictEqual(fs.readFileSync(path.join(plug, 'BossFall.dll'), 'utf8'), 'ETG');
+  fs.writeFileSync(path.join(plug, 'result.json'), JSON.stringify({ done: 'Bullet King' }));
+  assert.strictEqual(bossResult(ctx, '311690', 'Bullet King'), 'won');
+});
+
+test('findInstallDir finds a game in a second Steam library', () => {
+  const root = tmp(), lib = tmp();
+  fs.mkdirSync(path.join(root, 'steamapps'));
+  fs.writeFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), `"libraryfolders" { "1" { "path" "${lib.replace(/\\/g, '\\\\')}" } }`);
+  fs.mkdirSync(path.join(lib, 'steamapps', 'common', 'Isaac'), { recursive: true });
+  fs.writeFileSync(path.join(lib, 'steamapps', 'appmanifest_250900.acf'), '"AppState" { "installdir" "Isaac" }');
+  assert.strictEqual(findInstallDir(250900, root), path.join(lib, 'steamapps', 'common', 'Isaac'));
+  assert.strictEqual(findInstallDir(1, root), null);
+});
+
+test('MH World: 3 random sets of armor + jewels for the boss, weapon free, no result to wait for', () => {
+  const { mhwLoadout } = require('../src/prep.js');
+  const MHW = require('../src/mhw.json');
+  const r = prepareBoss(pc(), '582010', 'Teostra');
+  assert.ok(r.manual);
+  assert.strictEqual(r.choices.length, 3);
+  for (const lines of r.choices) {
+    assert.strictEqual(lines.length, 6); // 5 armor pieces + jewels
+    for (const l of lines.slice(0, 5)) { // high rank, rarity 6-7 for Teostra, never weak to fire
+      const p = MHW.pieces.find(x => l.endsWith(' : ' + x.name));
+      assert.ok(p && p.rarity >= 6 && p.rarity <= 7 && p.res.fire >= 0, l);
+    }
+  }
+  // first jewel guards against the boss when one fits (every run: random pieces)
+  for (let i = 0; i < 50; i++) {
+    const j = mhwLoadout('Teostra')[5];
+    if (!j.includes('aucun')) assert.match(j, /^Joyaux : (Fire Res Jewel|Antiblast Jewel)/);
+  }
+  for (const boss of require('../src/bosses.json').find(g => g.appid === 582010).bosses) assert.ok(mhwLoadout(boss), boss);
+  assert.strictEqual(setupStatus(pc()).some(g => g.appid === '582010'), false);
+});
+
+test('Elden Ring: request for the DLL, a fresh .bf2 copy, the real save untouched', () => {
+  const { erRequest } = require('../src/prep.js');
+  const er = require('../src/eldenring.json');
+  const bosses = require('../src/bosses.json').find(g => g.appid === 1245620).bosses;
+  for (const b of bosses) assert.ok(er.bosses[b], 'no Elden Ring data for ' + b);
+  const req = erRequest('Margit, the Fell Omen', () => 0);
+  assert.match(req, /^warp 10002951$/m);
+  assert.match(req, /^done 10000850$/m);
+  assert.match(req, /^char 30 2 5$/m); // Margit: RL 30, flasks +2, 5 charges
+  assert.match(req, /^flag 61100 1$/m); // ALWAYS_TRUE flags stay on
+  assert.strictEqual(req.match(/^item /gm).length, 6); // 4 armour pieces, 2 talismans
+  const w = erRequest('Margit, the Fell Omen').match(/^weapon 0x[0-9a-f]+ 1 \d+$/gm); // candidates the mod filters by stats
+  assert.ok(w.length >= 2 && w.length <= 12 && new Set(w).size === w.length, 'weapon candidates: ' + w.length);
+
+  const game = tmp(), appData = tmp();
+  fs.mkdirSync(path.join(game, 'Game'));
+  fs.writeFileSync(path.join(game, 'Game', 'eldenring.exe'), 'EXE');
+  const save = path.join(appData, 'EldenRing', '7656');
+  fs.mkdirSync(save, { recursive: true });
+  fs.writeFileSync(path.join(save, 'ER0000.sl2'), 'REAL');
+  const ctx = { ...pc({ 1245620: game }), appData };
+  fs.mkdirSync(path.join(ctx.modsSrc, 'eldenring'));
+  fs.writeFileSync(path.join(ctx.modsSrc, 'eldenring', 'BossFall.dll'), 'DLL');
+  const r = prepareBoss(ctx, '1245620', 'Godrick the Grafted');
+  const f = path.join(game, 'Game', 'BossFall');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'ER0000.sl2'), 'utf8'), 'REAL');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'ER0000.bf2'), 'utf8'), 'REAL');
+  assert.match(fs.readFileSync(path.join(f, 'request.txt'), 'utf8'), /^boss Godrick the Grafted$/m);
+  assert.match(fs.readFileSync(path.join(f, 'config_eldenring.toml'), 'utf8'), /BossFall\.dll/);
+  assert.deepStrictEqual(r.run.args.slice(0, 2), ['-t', 'er']);
+  assert.strictEqual(prepareBoss(ctx, '1245620', 'Not a boss'), null);
+});
+
+test('Dark Souls Remastered: needs a save, copies it, never replaces another dinput8 mod', () => {
+  const { dsrRequest } = require('../src/prep.js');
+  const bosses = require('../src/bosses.json').find(g => g.appid === 570940).bosses;
+  for (const b of bosses) assert.ok(dsrRequest(b), 'no Dark Souls data for ' + b);
+  const game = tmp();
+  fs.writeFileSync(path.join(game, 'DarkSoulsRemastered.exe'), 'EXE');
+  const ctx = pc({ 570940: game });
+  fs.mkdirSync(path.join(ctx.modsSrc, 'darksouls'));
+  fs.writeFileSync(path.join(ctx.modsSrc, 'darksouls', 'dinput8.dll'), 'BOSSFALL for Dark Souls');
+  assert.throws(() => prepareBoss(ctx, '570940', 'Taurus Demon'), /Aucune sauvegarde/);
+  const save = path.join(ctx.docs, 'NBGI', 'DARK SOULS REMASTERED', '1234');
+  fs.mkdirSync(save, { recursive: true });
+  fs.writeFileSync(path.join(save, 'DRAKS0005.sl2'), 'REAL');
+  prepareBoss(ctx, '570940', 'Taurus Demon');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'DRAKS0005.sl2'), 'utf8'), 'REAL');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'DRAKS0005.bf2'), 'utf8'), 'REAL');
+  assert.match(fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8'), /^bonfire 1012962$/m);
+  fs.writeFileSync(path.join(game, 'dinput8.dll'), 'SOMEONE ELSE');
+  assert.throws(() => prepareBoss(ctx, '570940', 'Taurus Demon'), /autre mod/);
+  assert.strictEqual(fs.readFileSync(path.join(game, 'dinput8.dll'), 'utf8'), 'SOMEONE ELSE');
+});

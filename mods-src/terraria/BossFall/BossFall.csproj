@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- tMLSteamPath: the tModLoader install folder (pass -p:tMLSteamPath=... if it is elsewhere). -->
+  <PropertyGroup>
+    <tMLSteamPath Condition="'$(tMLSteamPath)' == ''">D:\SteamLibrary\steamapps\common\tModLoader\</tMLSteamPath>
+  </PropertyGroup>
+  <Import Project="$(tMLSteamPath)tMLMod.targets" />
+  <PropertyGroup>
+    <AssemblyName>BossFall</AssemblyName>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

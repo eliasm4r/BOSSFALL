@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BepInEx 5 plugin for Cuphead (Unity 2017.4, .NET 3.5 profile): compiled against the game's own mscorlib.
+       Game: the Cuphead install folder (pass -p:Game=... if it is elsewhere). -->
+  <PropertyGroup>
+    <Game Condition="'$(Game)' == ''">D:\SteamLibrary\steamapps\common\Cuphead</Game>
+    <Managed>$(Game)\Cuphead_Data\Managed</Managed>
+    <BepInExCore>$(MSBuildThisFileDirectory)..\..\..\src\mods\bepinex\BepInEx\core</BepInExCore>
+    <TargetFramework>net35</TargetFramework>
+    <AssemblyName>BossFall</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Managed)\mscorlib.dll" Private="false" />
+    <Reference Include="$(Managed)\System.dll" Private="false" />
+    <Reference Include="$(Managed)\System.Core.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\BepInEx.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>

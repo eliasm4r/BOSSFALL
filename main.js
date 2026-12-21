@@ -1,0 +1,135 @@
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { resolveSteamId, ownedGames, commonAppids, findInstallDir } = require('./src/steam.js');
+const { prepareBoss, bossResult, exeOf, setupStatus, setupInstall } = require('./src/prep.js');
+const { execFileSync, execFile } = require('child_process');
+const { bossImage } = require('./src/wiki.js');
+const { applySave } = require('./src/saves.js');
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+const file = name => path.join(app.getPath('userData'), name);
+const readJson = (name, def) => { try { return JSON.parse(fs.readFileSync(file(name), 'utf8')); } catch { return def; } };
+const writeJson = (name, v) => fs.writeFileSync(file(name), JSON.stringify(v, null, 1));
+
+ipcMain.handle('db:get', () => require('./src/bosses.json'));
+ipcMain.handle('settings:get', () => readJson('settings.json', {}));
+ipcMain.handle('settings:save', (_, s) => { writeJson('settings.json', s); return true; });
+
+// Returns appids owned by every given profile. Errors become readable messages.
+ipcMain.handle('steam:common', async (_, ids) => {
+  const { steamKey } = readJson('settings.json', {});
+  try {
+    const libs = [];
+    for (const raw of ids) libs.push(await ownedGames(await resolveSteamId(raw, steamKey), steamKey));
+    return { ok: true, appids: commonAppids(libs) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+// Boss pictures: cached on disk forever; wiki lookups run 6 at a time so a big selection
+// doesn't hammer the wiki (and the first ones come back fast).
+let imgCache = null, running = 0, saveTimer = null;
+const queue = [];
+const slot = () => new Promise(r => (running < 6 ? (running++, r()) : queue.push(r)));
+const release = () => (queue.length ? queue.shift()() : running--);
+// Shipped cache (src/images.json, resolved at build time) + what this PC found since.
+const loadImgCache = () => (imgCache = imgCache || { ...readJson('images.json', {}), ...require('./src/images.json') });
+ipcMain.handle('images:get', () => loadImgCache());
+ipcMain.handle('boss:image', async (_, wiki, boss, query) => {
+  loadImgCache();
+  const k = wiki + '|' + (query || boss); // games sharing a wiki can reuse boss names (FNAF "Night 5")
+  if (k in imgCache) return imgCache[k];
+  if (/^https:\/\//.test(query)) return query; // picture picked by hand in bosses.json
+  await slot();
+  try {
+    const url = await bossImage(wiki, boss, fetch, query || boss);
+    if (url) { // don't cache misses: may be offline
+      imgCache[k] = url;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => writeJson('images.json', imgCache), 500);
+    }
+    return url;
+  } finally {
+    release();
+  }
+});
+
+// Only numeric Steam appids, https URLs, or a program the user picked himself (saved in settings).
+ipcMain.handle('launch', async (_, target) => {
+  const t = String(target);
+  if (/^\d+$/.test(t)) return shell.openExternal('steam://rungameid/' + t);
+  if (/^https:\/\//.test(t)) return shell.openExternal(t);
+  const paths = Object.values(readJson('settings.json', {}).paths || {});
+  if (paths.includes(t)) {
+    const err = await shell.openPath(t);
+    if (err) throw new Error(err);
+    return;
+  }
+  throw new Error('Lien refusé');
+});
+
+const PICK = {
+  exe: { title: 'Programme pour lancer ce jeu', properties: ['openFile'], filters: [{ name: 'Programmes', extensions: ['exe', 'lnk', 'bat', 'url'] }, { name: 'Tous', extensions: ['*'] }] },
+  folder: { title: 'Dossier de sauvegarde du jeu', properties: ['openDirectory'] },
+  save: { title: 'Sauvegarde placée devant ce boss', properties: ['openFile'] },
+};
+ipcMain.handle('pick', async (e, kind) => {
+  if (!PICK[kind]) return null;
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), PICK[kind]);
+  return r.canceled ? null : r.filePaths[0];
+});
+
+// Before launching: if this player prepared a save in front of this boss, swap it in (after a backup).
+// Paths come only from this PC's settings, never from the room.
+ipcMain.handle('save:apply', (_, appid, boss) => {
+  const s = readJson('settings.json', {}).saves?.[appid];
+  const file = s?.bosses?.[boss];
+  if (!s?.dir || !file) return { ok: true, used: false };
+  try {
+    applySave(s.dir, file, path.join(app.getPath('userData'), 'backups', String(appid).replace(/[^a-z0-9-]/gi, '')));
+    return { ok: true, used: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+// Game folder: the program the player picked for this game, else its Steam install folder.
+const steamRoot = () => { try { return execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { encoding: 'utf8' }).match(/SteamPath\s+REG_SZ\s+(.+)/)[1].trim(); } catch { return null; } };
+const gameDir = appid => { const p = readJson('settings.json', {}).paths?.[appid]; return p ? path.dirname(p) : findInstallDir(appid, steamRoot()); };
+// AZERTY keyboards (French, Belgian, Luxembourg, Monaco): games get ZQSD instead of WASD.
+const azerty = (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
+const prepCtx = () => ({ gameDir, azerty, docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
+ipcMain.handle('boss:prepare', (_, appid, boss) => {
+  try {
+    const { run, ...r } = prepareBoss(prepCtx(), appid, boss) || {};
+    // A game started by its own mod launcher (Elden Ring: Mod Engine 2); the command comes from prep.js, never from the page.
+    if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: true }, () => {});
+    return { ok: true, ...r, started: !!run };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('setup:status', () => setupStatus(prepCtx()));
+ipcMain.handle('setup:install', () => setupInstall(prepCtx()));
+
+// Fight over in game (won or lost): close the game (politely, then forced) and tell the page.
+ipcMain.handle('boss:result', (_, appid, boss) => {
+  const r = bossResult(prepCtx(), appid, boss), exe = exeOf(appid); // games without exe close themselves (their mod does)
+  if (r && exe) execFile('taskkill', ['/IM', exe], () => setTimeout(() => execFile('taskkill', ['/F', '/IM', exe], () => {}), 3000));
+  return r;
+});
+
+app.setAppUserModelId('local.bossfall'); // same id as the installer (package.json build.appId): taskbar groups under the BOSSFALL icon
+app.whenReady().then(() => {
+  const win = new BrowserWindow({
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    width: 1440, height: 900, minWidth: 900, minHeight: 640,
+    backgroundColor: '#050505', autoHideMenuBar: true, title: 'BOSSFALL',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+});
+
+app.on('window-all-closed', () => app.quit());

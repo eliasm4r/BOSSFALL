@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>BOSSFALL</name>
+    <directory>bossfall</directory>
+    <description>Installed by the BOSSFALL app: starts the next new run in front of the drawn boss, with random items.</description>
+    <version>1.0</version>
+    <visibility>Private</visibility>
+</metadata>

@@ -1,0 +1,6 @@
+displayName = BOSSFALL
+author = BOSSFALL
+version = 1.0
+side = Client
+hideCode = false
+hideResources = false
