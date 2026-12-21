@@ -91,6 +91,9 @@ mod:AddCallback(ModCallbacks.MC_POST_ENTITY_KILL, function(_, e)
 end, EntityType.ENTITY_BEAST)
 
 mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
+  -- A new run while a fight is on = the fight is lost. Instant-respawn mods (Return by Death) "restart" on death
+  -- before any game over fires; a manual restart is a give-up. Return: the report must stay in the data file.
+  if active and not continued then report("lost", "BOSSFALL : perdu...") return end
   if continued or not mod:HasData() then return end
   local ok, req = pcall(json.decode, mod:LoadData())
   local b = ok and req and BOSSES[req.boss]
