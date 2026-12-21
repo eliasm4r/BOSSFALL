@@ -425,7 +425,24 @@
       "Kushala Daora",
       "Vaal Hazak",
       "Xeno'jiiva",
-      "Bazelgeuse"
+      "Bazelgeuse",
+      "Velkhana",
+      "Namielle",
+      "Rajang",
+      "Shara Ishvalda",
+      "Raging Brachydios",
+      "Safi'jiiva",
+      "Alatreon",
+      "Fatalis"
+    ],
+    "hard": [
+      "Raging Brachydios",
+      "Safi'jiiva",
+      "Alatreon",
+      "Fatalis"
+    ],
+    "impossible": [
+      "Fatalis"
     ],
     "fav": true
   },
