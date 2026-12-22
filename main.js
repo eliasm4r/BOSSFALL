@@ -131,7 +131,7 @@ app.whenReady().then(() => {
     icon: path.join(__dirname, 'build', 'icon.png'),
     width: 1440, height: 900, minWidth: 900, minHeight: 640,
     backgroundColor: '#050505', autoHideMenuBar: true, title: 'BOSSFALL',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }, // behind a fullscreen game the page still has to see the fight end
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));

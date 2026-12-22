@@ -29,7 +29,7 @@ function windowed() {
 
 async function run(boss, mode) {
   sekiro.prepare(ctx, boss, mode);
-  const game = sekiro.dir(ctx), dir = path.join(game, 'BossFall'), log = path.join(dir, 'bossfall.log'), res = path.join(dir, 'result.json');
+  const game = sekiro.dir(ctx), dir = path.join(game, 'BossFall'), log = path.join(dir, 'bossfall.log');
   fs.rmSync(log, { force: true }); // the previous fight's log would be read as this one's
   // Never brought to the front; SteamAppId as if started by Steam (no relaunch through Steam).
   execFile('powershell', ['-NoProfile', '-Command', `Start-Process -FilePath '${path.join(game, PROC + '.exe').replace(/'/g, "''")}' -WorkingDirectory '${game.replace(/'/g, "''")}' -WindowStyle Minimized`], { env: { ...process.env, SteamAppId: '814380' } }, () => {});
@@ -39,7 +39,7 @@ async function run(boss, mode) {
     await sleep(1000);
     const l = read(log);
     if (!shotTaken && /after travel/.test(l)) { await sleep(2000); /* the camera settles behind the character */ drive('shot', path.join(OUT, boss.replace(/[^\w]+/g, '_') + '_' + mode + '.png')); shotTaken = true; }
-    if ((result = read(res))) break;
+    if ((result = sekiro.result(ctx, boss))) break; // what the app itself reads
   }
   try { fs.copyFileSync(log, path.join(OUT, boss.replace(/[^\w]+/g, '_') + '_' + mode + '.log')); } catch {}
   const lines = read(log).split(/\r?\n/).filter(x => /not in|NOT EQUIPPED|no hook|refused|matches|flag \d+ = 1|after travel|not found/.test(x)).join(' | ');

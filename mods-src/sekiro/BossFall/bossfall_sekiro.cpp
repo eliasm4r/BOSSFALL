@@ -176,7 +176,7 @@ static bool ReadRequest() {
 	DeleteFileA((g_dir + "\\request.txt").c_str()); // consumed once
 	return g_req.until >= (long long)time(nullptr);
 }
-static void Result(const char* key) {
+static void Result(const char* key) { // "done" or "lost", the words the app reads
 	std::ofstream(g_dir + "\\result.json") << "{\"" << key << "\": \"" << g_req.boss << "\"}";
 	Log("result %s %s", key, g_req.boss.c_str());
 }
@@ -276,8 +276,8 @@ static DWORD WINAPI Main(void*) {
 	int before[64] = {}; bool was = GetFlag(g_req.done) == 1, was2 = !g_req.story || GetFlag(g_req.story) == 1;
 	for (DWORD t0 = GetTickCount(), last = t0; ; Sleep(100)) {
 		// The story flag is only given for the Divine Dragon: the reflection one comes after a last scene, too late.
-		if (bank() == 1 && ((!was && GetFlag(g_req.done) == 1) || (!was2 && GetFlag(g_req.story) == 1))) { Result("win"); return 0; }
-		if (bank() == 0) { Log("left the reflection, hp %d, beaten: %d", Hp(), GetFlag(g_req.done)); Sleep(3000); Log("beaten: %d", GetFlag(g_req.done)); Result(GetFlag(g_req.done) == 1 ? "win" : "lose"); return 0; }
+		if (bank() == 1 && ((!was && GetFlag(g_req.done) == 1) || (!was2 && GetFlag(g_req.story) == 1))) { Result("done"); return 0; }
+		if (bank() == 0) { Log("left the reflection, hp %d, beaten: %d", Hp(), GetFlag(g_req.done)); Sleep(3000); Log("beaten: %d", GetFlag(g_req.done)); Result(GetFlag(g_req.done) == 1 ? "done" : "lost"); return 0; }
 		if (g_req.autotest.empty()) continue;
 		static int anim; int now = Rd<int>(Rd<uint8_t*>(Mod(), 0x10), 0x20);
 		if (g_artKeys && now != anim) Log("%s: animation %d", GetTickCount() / 4000 % 2 ? "art" : "attack", anim = now);
