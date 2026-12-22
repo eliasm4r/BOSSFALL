@@ -117,10 +117,10 @@ yourself and press **Beaten** or **Failed**.
 | Elden Ring (through Mod Engine 2, offline) | ✅ | ✅ beta | ✅ |
 | Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
 | Sekiro: Shadows Die Twice (offline) | ✅ | ✅ | ✅ |
-| Monster Hunter: World | — | pick 1 of 3 sets | — |
+| Monster Hunter: World (offline) | — (start the quest yourself) | ✅ pick 1 of 3 sets, worn in game | — |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
 
-Being worked on: Elden Ring Nightreign, Monster Hunter: World in game.
+Being worked on: Elden Ring Nightreign.
 
 ## FAQ
 
@@ -130,7 +130,7 @@ Being worked on: Elden Ring Nightreign, Monster Hunter: World in game.
 <br>
 
 No. The mods play a separate copy (Elden Ring, Dark Souls and Sekiro redirect the game to a BOSSFALL save, Hollow Knight,
-Silksong and Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world). The only feature that
+Silksong and Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world, Monster Hunter reads your save but is kept from writing it). The only feature that
 replaces a save file is **Démarrer devant le boss** in a game's Boss window, which you set up yourself, and it copies
 your current saves aside first.
 
@@ -151,7 +151,7 @@ during a BOSSFALL fight. Isaac is not covered (its Lua mods cannot do that), nor
 
 <br>
 
-Elden Ring, Dark Souls Remastered and Sekiro fights run **offline**: Elden Ring starts through Mod Engine 2 without
+Elden Ring, Dark Souls Remastered, Sekiro and Monster Hunter: World fights run **offline**: Elden Ring starts through Mod Engine 2 without
 Easy Anti-Cheat, which is why it shows *"Inappropriate activity detected. Unable to use online features."* on the title
 screen; that message only means online play is off for that session. Do not take a BOSSFALL save online.
 
@@ -181,7 +181,7 @@ npm run dist     # build dist\BOSSFALL-Setup.exe
 ```
 
 The game mods live in `mods-src/` (C# BepInEx plugins, a tModLoader mod, native C++ DLLs for Elden Ring,
-Dark Souls and Sekiro); their built copies are shipped from `src/mods/`. `tools/*-autotest.*` run each mod against the real game,
+Dark Souls, Sekiro and Monster Hunter); their built copies are shipped from `src/mods/`. `tools/*-autotest.*` run each mod against the real game,
 muted and off screen.
 
 ## Legal

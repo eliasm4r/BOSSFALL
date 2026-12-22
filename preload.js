@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   pick: kind => ipcRenderer.invoke('pick', kind),
   applySave: (appid, boss) => ipcRenderer.invoke('save:apply', appid, boss),
   prepareBoss: (appid, boss) => ipcRenderer.invoke('boss:prepare', appid, boss),
+  pickGear: (appid, boss, i) => ipcRenderer.invoke('boss:gear', appid, boss, i),
   bossResult: (appid, boss) => ipcRenderer.invoke('boss:result', appid, boss),
   setupStatus: () => ipcRenderer.invoke('setup:status'),
   setupInstall: () => ipcRenderer.invoke('setup:install'),

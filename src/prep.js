@@ -398,34 +398,72 @@ const sekiro = {
   },
 };
 
-const ALL = { 814380: sekiro, 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
-// A game whose mod isn't built/shipped yet launches normally (mods-src/* builds them into src/mods/*).
-const SHIPPED = { 814380: ['sekiro', 'dinput8.dll'], 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
-const shipped = (ctx, appid) => !SHIPPED[appid] || fs.existsSync(path.join(ctx.modsSrc, ...SHIPPED[appid]));
-const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shipped(ctx, id)));
-
-// MH World: no mod. The hunter keeps their weapon; armor + decorations are drawn for the boss (high rank,
-// rarity by how late the fight comes, no piece weak to its element, first jewel against its element/ailment).
-// 3 sets are drawn, the player keeps one and equips it by hand (nothing reports the fight).
+// MH World: the hunter keeps their weapon; armor + decorations are drawn for the boss (rank and rarity by how late the
+// fight comes, no piece weak to its element, first jewel against its element/ailment). 3 sets are drawn, the player keeps
+// one and the mod makes the hunter wear it (nothing reports the fight). Without the mod it is equipped by hand.
 const MHW = require('./mhw.json');
 const MHW_PARTS = { head: ['Tête', 'Head'], chest: ['Torse', 'Chest'], gloves: ['Bras', 'Arms'], waist: ['Taille', 'Waist'], legs: ['Jambes', 'Legs'] };
-function mhwLoadout(boss, rand = Math.random) {
+function mhwLoadout(boss, rand = Math.random) { // { lines: what the player reads, set: 5 armor ids + 3 jewel ids per piece }
   const b = MHW.bosses[boss];
   if (!b) return null;
   const pick = a => a[Math.floor(rand() * a.length)];
   const armor = Object.keys(MHW_PARTS).map(type => pick(MHW.pieces.filter(p => p.type === type && p.rarity >= b.cap - 1 && p.rarity <= b.cap && b.elements.every(e => p.res[e] >= 0))));
-  const slots = armor.flatMap(p => p.slots).sort((x, y) => y - x);
+  const slots = armor.flatMap((p, k) => p.slots.map((size, j) => ({ size, at: 3 * k + j }))).sort((x, y) => y.size - x.size);
   const fits = (j, size) => j.slot <= size && j.rarity <= b.cap;
-  const jewels = slots.map((size, i) => {
+  const ids = Array(15).fill(-1);
+  const jewels = slots.map(({ size, at }, i) => {
     const guard = i === 0 && MHW.jewels.filter(j => fits(j, size) && b.protect.includes(j.skill));
-    return pick(guard?.length ? guard : MHW.jewels.filter(j => fits(j, size))).name;
+    const jewel = pick(guard?.length ? guard : MHW.jewels.filter(j => fits(j, size)));
+    ids[at] = jewel.id;
+    return jewel.name;
   });
-  return [...armor.map(p => `${tr(...MHW_PARTS[p.type])} : ${p.name}`), `${tr('Joyaux', 'Jewels')} : ${jewels.join(', ') || tr('aucun emplacement', 'no slot')}`];
+  return { set: [...armor.map(p => p.id), ...ids],
+    lines: [...armor.map(p => `${tr(...MHW_PARTS[p.type])} : ${p.name}`), `${tr('Joyaux', 'Jewels')} : ${jewels.join(', ') || tr('aucun emplacement', 'no slot')}`] };
 }
-const LOADOUT = { 582010: boss => mhwLoadout(boss) && ({ choices: [1, 2, 3].map(() => mhwLoadout(boss)), manual: true }) };
+const mhw = {
+  name: 'Monster Hunter: World',
+  dir(ctx) {
+    const d = ctx.gameDir('582010');
+    return d && fs.existsSync(path.join(d, 'MonsterHunterWorld.exe')) ? d : null;
+  },
+  ours(d) { const f = path.join(d, 'dinput8.dll'); return !fs.existsSync(f) || fs.readFileSync(f).includes(Buffer.from('BOSSFALL for Monster Hunter')); },
+  status(ctx) {
+    const d = this.dir(ctx);
+    return [
+      { label: tr('Jeu trouvé', 'Game found'), ok: !!d },
+      { label: 'Mod BOSSFALL (dinput8.dll)', ok: !!d && fs.existsSync(path.join(d, 'dinput8.dll')) && this.ours(d), auto: true },
+    ];
+  },
+  install(ctx) {
+    const d = this.dir(ctx);
+    if (!this.ours(d)) throw new Error(tr('un autre mod dinput8.dll est déjà installé dans le dossier du jeu : le stuff sera à équiper à la main.', 'another dinput8.dll mod is already in the game folder: gear has to be equipped by hand.'));
+    fs.copyFileSync(path.join(ctx.modsSrc, 'mhw', 'dinput8.dll'), path.join(d, 'dinput8.dll'));
+    fs.mkdirSync(path.join(d, 'BossFall'), { recursive: true });
+  },
+  prepare(ctx, boss) {
+    if (!MHW.bosses[boss]) return null;
+    const drawn = [1, 2, 3].map(() => mhwLoadout(boss)), d = this.dir(ctx);
+    this.sets = drawn.map(x => x.set);
+    const inGame = !!d && this.ours(d);
+    if (inGame) { this.install(ctx); fs.rmSync(path.join(d, 'BossFall', 'request.txt'), { force: true }); }
+    return { choices: drawn.map(x => x.lines), manual: true, inGame };
+  },
+  // The player kept set i: the hunter will wear it.
+  pick(ctx, boss, i) {
+    fs.writeFileSync(path.join(this.dir(ctx), 'BossFall', 'request.txt'), `until ${Math.floor(Date.now() / 1000) + VALID_S}\nboss ${boss}\nset ${this.sets[i].join(' ')}\n${noAch(ctx)}`);
+  },
+  result: () => null,
+};
+
+const ALL = { 582010: mhw, 814380: sekiro, 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
+// A game whose mod isn't built/shipped yet launches normally (mods-src/* builds them into src/mods/*).
+const SHIPPED = { 582010: ['mhw', 'dinput8.dll'], 814380: ['sekiro', 'dinput8.dll'], 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
+const shipped = (ctx, appid) => !SHIPPED[appid] || fs.existsSync(path.join(ctx.modsSrc, ...SHIPPED[appid]));
+const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shipped(ctx, id)));
 
 // Returns { msg, launch?, manual? } or null when this game has no mod-driven setup.
-const prepareBoss = (ctx, appid, boss) => games(ctx)[appid]?.prepare(ctx, boss) || LOADOUT[appid]?.(boss) || null;
+const prepareBoss = (ctx, appid, boss) => games(ctx)[appid]?.prepare(ctx, boss) || null;
+const pickGear = (ctx, appid, boss, i) => games(ctx)[appid]?.pick?.(ctx, boss, i);
 const bossResult = (ctx, appid, boss) => games(ctx)[appid]?.result(ctx, boss) || null;
 const exeOf = appid => ALL[appid]?.exe || null;
 
@@ -440,4 +478,4 @@ function setupInstall(ctx) {
   return errors;
 }
 
-module.exports = { darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhwLoadout, prepareBoss, bossResult, exeOf, setupStatus, setupInstall, syncKeys };
+module.exports = { darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, prepareBoss, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };

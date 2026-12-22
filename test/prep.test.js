@@ -216,8 +216,11 @@ test('findInstallDir finds a game in a second Steam library', () => {
 test('MH World: 3 random sets of armor + jewels for the boss, weapon free, no result to wait for', () => {
   const { mhwLoadout } = require('../src/prep.js');
   const MHW = require('../src/mhw.json');
-  const r = prepareBoss(pc(), '582010', 'Teostra');
-  assert.ok(r.manual);
+  const game = tmp(), modsSrc = tmp(), { pickGear } = require('../src/prep.js');
+  fs.mkdirSync(path.join(modsSrc, 'mhw'));
+  fs.writeFileSync(path.join(modsSrc, 'mhw', 'dinput8.dll'), 'BOSSFALL for Monster Hunter: World');
+  const r = prepareBoss({ ...pc(), modsSrc, gameDir: () => null }, '582010', 'Teostra'); // game folder unknown: by hand
+  assert.ok(r.manual && !r.inGame);
   assert.strictEqual(r.choices.length, 3);
   for (const lines of r.choices) {
     assert.strictEqual(lines.length, 6); // 5 armor pieces + jewels
@@ -228,11 +231,32 @@ test('MH World: 3 random sets of armor + jewels for the boss, weapon free, no re
   }
   // first jewel guards against the boss when one fits (every run: random pieces)
   for (let i = 0; i < 50; i++) {
-    const j = mhwLoadout('Teostra')[5];
+    const j = mhwLoadout('Teostra').lines[5];
     if (!j.includes('aucun')) assert.match(j, /^Joyaux : (Fire Res Jewel|Antiblast Jewel)/);
   }
   for (const boss of require('../src/bosses.json').find(g => g.appid === 582010).bosses) assert.ok(mhwLoadout(boss), boss);
-  assert.strictEqual(setupStatus(pc()).some(g => g.appid === '582010'), false);
+
+  // with the game installed: the mod gets the set that was picked, jewels in slots that fit them
+  fs.writeFileSync(path.join(game, 'MonsterHunterWorld.exe'), '');
+  const ctx = { ...pc(), modsSrc, gameDir: () => game };
+  const p = prepareBoss(ctx, '582010', 'Fatalis');
+  assert.ok(p.inGame);
+  pickGear(ctx, '582010', 'Fatalis', 1);
+  const req = fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8');
+  const set = req.match(/^set (.+)$/m)[1].split(' ').map(Number);
+  assert.strictEqual(set.length, 20);
+  ['head', 'chest', 'gloves', 'waist', 'legs'].forEach((type, k) => {
+    const piece = MHW.pieces.find(x => x.type === type && x.id === set[k]);
+    assert.ok(p.choices[1][k].endsWith(' : ' + piece.name));
+    for (let j = 0; j < 3; j++) {
+      const id = set[5 + 3 * k + j];
+      assert.strictEqual(id === -1, !piece.slots[j]);
+      if (id !== -1) assert.ok(MHW.jewels.find(x => x.id === id).slot <= piece.slots[j]);
+    }
+  });
+  fs.writeFileSync(path.join(game, 'dinput8.dll'), 'another mod'); // never replaced: gear by hand
+  assert.strictEqual(prepareBoss(ctx, '582010', 'Fatalis').inGame, false);
+  assert.strictEqual(fs.readFileSync(path.join(game, 'dinput8.dll'), 'utf8'), 'another mod');
 });
 
 test('Elden Ring: request for the DLL, a fresh .bf2 copy, the real save untouched', () => {

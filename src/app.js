@@ -609,10 +609,12 @@
     const pr = await api.prepareBoss(b.appid, b.name);
     if (!pr.ok) return toast(pr.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     let gear = null;
-    if (pr.choices) { // pick 1 of the gear sets drawn (MH World), then launch; it stays on screen to equip
+    if (pr.choices) { // pick 1 of the gear sets drawn (MH World), then launch; the mod equips it, or it stays on screen to equip by hand
       const i = await chooseLoadout(b.name, pr.choices);
       if (i == null) return;
       gear = pr.choices[i];
+      const g = pr.inGame ? await api.pickGear(b.appid, b.name, i) : { ok: true };
+      if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     }
     // a mod-driven game may need its own launcher (Terraria -> tModLoader)
     const target = pr.launch || settings.urls?.[b.appid] || g?.links?.[b.name] || g?.play || settings.paths?.[b.appid] || (isSteam(b.appid) ? b.appid : null);
@@ -621,7 +623,9 @@
     if (!s.ok) return toast(s.error + tr(' — jeu non lancé, rien n\'a été modifié.', ' — game not launched, nothing was changed.'), 7000);
     if (!pr.started) api.launch(target).catch(() => toast(tr('Impossible de lancer le jeu.', 'Could not launch the game.')));
     if (pr.msg && !pr.manual) watchBoss(b);
-    if (gear) return modal(`<h2>${tr('À équiper contre', 'Equip against')} ${esc(b.name)}</h2>${gearList(gear)}<p class="dim">${tr('Avec l\'arme de ton choix. Valide le boss à la main une fois battu.', 'With the weapon of your choice. Validate the boss by hand once beaten.')}</p>
+    if (gear) return modal(`<h2>${pr.inGame ? tr('Ton stuff contre', 'Your gear against') : tr('À équiper contre', 'Equip against')} ${esc(b.name)}</h2>${gearList(gear)}
+      ${pr.inGame ? `<p>${tr('Ton chasseur le porte dès le chargement de la partie (aussi dans tes tenues, sous le nom « BOSSFALL »). Le jeu reste hors ligne et rien n\'est enregistré pendant cette session : ta sauvegarde reste comme avant.', 'Your hunter wears it as soon as the game loads (also in your loadouts, named “BOSSFALL”). The game stays offline and nothing is saved during this session: your save stays as it was.')}</p>` : ''}
+      <p class="dim">${tr('Avec l\'arme de ton choix. Valide le boss à la main une fois battu.', 'With the weapon of your choice. Validate the boss by hand once beaten.')}</p>
       <div class="row"><span class="spacer"></span><button data-act="close">OK</button></div>`);
     toast(pr.msg || (s.used ? tr(`Sauvegarde devant ${b.name} installée. Lancement…`, `Save in front of ${b.name} in place. Launching…`) : tr(`Lancement de ${g?.name || b.game}…`, `Launching ${g?.name || b.game}…`)), pr.msg ? 8000 : 4000);
   }
