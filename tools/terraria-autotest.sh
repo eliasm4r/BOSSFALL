@@ -8,7 +8,7 @@ running() { powershell -NoProfile -Command "@(Get-CimInstance Win32_Process -Fil
 # Silence twice over: the mod mutes the game, and tools/mute-app.ps1 mutes it in the Windows volume mixer.
 powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" dotnet 7200 &
 MUTE=$!
-trap 'kill $MUTE 2>/dev/null' EXIT
+trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
 sleep 3
 run() { # boss mode
   mkdir -p "$B"; rm -f "$B/result.json"

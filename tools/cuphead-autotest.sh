@@ -9,7 +9,7 @@ echo 268910 > "$G/steam_appid.txt"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" Cuphead 7200 &
 MUTE=$!
 sleep 3
-trap 'rm -f "$G/steam_appid.txt"; kill $MUTE 2>/dev/null' EXIT
+trap 'rm -f "$G/steam_appid.txt"; kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
 ARGS=("$@")
 if [ ${#ARGS[@]} -eq 0 ]; then
   while IFS= read -r b; do ARGS+=("$b:win"); done < <(node -e "require('./src/bosses.json').find(g=>g.appid===268910).bosses.forEach(b=>console.log(b))" | tr -d '\r')

@@ -8,7 +8,7 @@ echo 311690 > "$G/steam_appid.txt"
 # Silence twice over: the plugin mutes Wwise, and tools/mute-app.ps1 mutes the game in the Windows volume mixer.
 powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" EtG 3600 &
 MUTE=$!
-trap 'rm -f "$G/steam_appid.txt"; kill $MUTE 2>/dev/null' EXIT
+trap 'rm -f "$G/steam_appid.txt"; kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
 sleep 3
 mkdir -p "$P"; cp /e/BossRush/mods-src/gungeon/BossFall/bin/Release/net35/BossFall.dll "$P/"
 ARGS=("$@")

@@ -49,6 +49,6 @@ async function run(boss, mode) {
   const args = process.argv.slice(2);
   const list = args.length ? args : Object.keys(require('../src/darksouls.json').bosses).map(b => b + ':win').concat(['Asylum Demon:lose']);
   try { for (const a of list) { const i = a.lastIndexOf(':'); await run(a.slice(0, i), a.slice(i + 1)); } }
-  finally { mute.kill(); }
+  finally { mute.kill(); execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'unmute-games.ps1')]); }
   console.log(sl2Hashes() === before ? 'REAL SAVE UNCHANGED' : 'REAL SAVE CHANGED!');
 })();

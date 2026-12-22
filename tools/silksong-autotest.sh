@@ -12,7 +12,7 @@ fi
 # Silence twice over: the plugin mutes Unity's audio, and tools/mute-app.ps1 mutes the game in the Windows volume mixer.
 powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" "Hollow Knight Silksong" 3600 &
 MUTE=$!
-trap 'kill $MUTE 2>/dev/null' EXIT
+trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
 sleep 3
 mkdir -p "$P"; cp /e/BossRush/mods-src/silksong/BossFall/bin/Release/netstandard2.1/BossFall.dll "$P/"
 for arg in "${ARGS[@]}"; do

@@ -135,7 +135,7 @@ static bool Mute() {
 	if (FAILED(CoCreateInstanceEx(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, nullptr, 1, &q))) return false;
 	all = (IMMDeviceEnumerator*)q.pItf; BOOL is = FALSE;
 	return SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, eConsole, &out)) && SUCCEEDED(out->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL, nullptr, (void**)&sessions))
-		&& SUCCEEDED(sessions->GetSimpleAudioVolume(nullptr, FALSE, &volume)) && SUCCEEDED(volume->SetMute(TRUE, nullptr)) && SUCCEEDED(volume->SetMasterVolume(0, nullptr)) && SUCCEEDED(volume->GetMute(&is)) && is;
+		&& SUCCEEDED(sessions->GetSimpleAudioVolume(nullptr, FALSE, &volume)) && SUCCEEDED(volume->SetMute(TRUE, nullptr)) && SUCCEEDED(volume->GetMute(&is)) && is;
 }
 static HRESULT WINAPI MutedCreate(REFCLSID c, LPUNKNOWN outer, DWORD ctx, REFIID iid, LPVOID* out) {
 	*out = nullptr;

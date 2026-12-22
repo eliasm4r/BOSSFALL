@@ -66,7 +66,8 @@ try:
     for boss in sys.argv[1:] or ['Teostra', 'Fatalis']:
         open(INI, 'w').write('[GraphicsOption]' + p.replace('ScreenMode=Borderless', 'ScreenMode=Windowed').replace('1920x1080', '1280x720').replace('FrameRate=60', 'FrameRate=30'))
         run(boss)
-finally: # the player's video settings come back
+finally: # the player's video settings and sound come back
+    subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ROOT + '/tools/unmute-games.ps1'])
     if ini is not None: open(INI, 'wb').write(ini)
     elif os.path.exists(INI): os.remove(INI)
     print('REAL SAVE UNCHANGED' if hashes() == before else 'REAL SAVE CHANGED!', f'({len(SAVES)} save)')
