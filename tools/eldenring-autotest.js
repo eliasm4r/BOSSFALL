@@ -10,7 +10,7 @@ const { eldenring } = require('../src/prep.js');
 const { findInstallDir } = require('../src/steam.js');
 
 const steamRoot = execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { encoding: 'utf8' }).match(/SteamPath\s+REG_SZ\s+(.+)/)[1].trim();
-const ctx = { gameDir: id => findInstallDir(id, steamRoot), appData: process.env.APPDATA, docs: '', modsSrc: path.join(__dirname, '..', 'src', 'mods') };
+const ctx = { noAchievements: true, gameDir: id => findInstallDir(id, steamRoot), appData: process.env.APPDATA, docs: '', modsSrc: path.join(__dirname, '..', 'src', 'mods') };
 const OUT = path.join(__dirname, 'er-shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ps = cmd => { try { return execFileSync('powershell', ['-NoProfile', '-Command', cmd], { encoding: 'utf8' }); } catch { return ''; } }; // the window can vanish mid-call

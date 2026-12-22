@@ -20,7 +20,7 @@ run() { # each fight keeps its request, result and logs in its own folder (BOSSF
   # SteamAppId: as if started by Steam, or the game quits and asks Steam to relaunch it (without our folder)
   local boss="${1%:*}" mode="${1##*:}" D="$TEMP/hk-autotest/$2" t=0 pid
   mkdir -p "$D"; rm -f "$D/result.json" "$D/log.txt"
-  printf '{"boss":"%s","until":%s,"autotest":"%s"}' "$boss" $(( $(date +%s) + 900 )) "$mode" > "$D/request.json"
+  printf '{"boss":"%s","until":%s,"noAchievements":1,"autotest":"%s"}' "$boss" $(( $(date +%s) + 900 )) "$mode" > "$D/request.json"
   cd "$G"; SteamAppId=367520 BOSSFALL_DIR="$(cygpath -w "$D")" "./$EXE" -batchmode -nographics -logFile "$(cygpath -w "$D/unity.log")" >/dev/null 2>&1 & pid=$!
   until [ -f "$D/result.json" ] || [ $t -ge ${WAIT:-90} ] || ! kill -0 $pid 2>/dev/null; do sleep 1; t=$((t+1)); done
   local end=closed; for i in 1 2 3 4 5 6 7 8; do kill -0 $pid 2>/dev/null || break; sleep 1; done

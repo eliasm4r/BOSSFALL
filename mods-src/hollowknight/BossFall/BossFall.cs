@@ -37,6 +37,7 @@ namespace BossFall
 			if (long.TryParse(Num(json, "until"), out long until) && Now() > until) { Log("request expired"); return; }
 			if (boss == null || !Fights.All.TryGetValue(boss, out scene)) { Log("unknown boss " + boss); return; }
 			Active = true;
+			if (Num(json, "noAchievements") == "1") Log("achievements blocked: " + NoAchievements.Block());
 			new Harmony("bossfall.hollowknight").PatchAll(typeof(Hooks));
 			Log("request " + boss + " -> " + scene + (autotest != null ? " autotest=" + autotest : ""));
 		}

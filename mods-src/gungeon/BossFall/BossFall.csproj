@@ -14,6 +14,7 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\shared\NoAchievements.cs" />
     <Reference Include="$(Managed)\mscorlib.dll" Private="false" />
     <Reference Include="$(Managed)\System.dll" Private="false" />
     <Reference Include="$(Managed)\System.Core.dll" Private="false" />

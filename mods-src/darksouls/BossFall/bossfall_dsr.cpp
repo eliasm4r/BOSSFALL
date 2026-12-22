@@ -7,6 +7,7 @@
 // player is in game the boss is brought back, stats and gear are set, and the player travels to the bonfire then to the fog gate.
 // Game facts (patterns, offsets, flag layout) as documented by DSR-Gadget and SoulSplitter.
 #include <windows.h>
+#include "../../shared/no_achievements.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -124,7 +125,7 @@ template <class T> static T Rd(const void* p, size_t off = 0) { return p ? *(T*)
 
 // ---------- request ----------
 struct Request {
-	long long until = 0; std::string boss, autotest; int bonfire = 0; uint32_t done = 0;
+	long long until = 0; std::string boss, autotest; bool noAch = false; int bonfire = 0; uint32_t done = 0;
 	std::vector<std::pair<uint32_t, int>> flags;
 	struct It { int cat, id, qty, slot; }; std::vector<It> items; // slot -1: only given
 	int stats[8] = {}, estusUp = -1, estusQty = 0; bool hasFog = false; float fog[4] = {};
@@ -140,6 +141,7 @@ static bool ReadRequest() {
 		else if (k == "boss") { std::getline(s, g_req.boss); g_req.boss.erase(0, g_req.boss.find_first_not_of(' ')); }
 		else if (k == "bonfire") s >> g_req.bonfire;
 		else if (k == "done") s >> g_req.done;
+		else if (k == "noachievements") g_req.noAch = true;
 		else if (k == "autotest") s >> g_req.autotest;
 		else if (k == "flag") { uint32_t id; int v; s >> id >> v; g_req.flags.push_back({ id, v }); }
 		else if (k == "item") { std::string c, id; int q; s >> c >> id >> q; g_req.items.push_back({ (int)strtoul(c.c_str(), nullptr, 0), (int)strtoul(id.c_str(), nullptr, 0), q, -1 }); }
@@ -280,7 +282,9 @@ static DWORD WINAPI Main(void*) {
 		fnBonfireWarp = Scan("48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8B FA 48 8B 49 08 48 85 C9 0F 84 ? ? ? ? E8 ? ? ? ? 48 8B 4B 08");
 	}
 	Log("found flags %p warp %p class %p worldchr %p itemget %p bonfirewarp %p", pFlags, pChrClassWarp, pChrClassBase, pWorldChr, fnItemGet, fnBonfireWarp);
-	while (Hp() <= 0) Sleep(500);
+	bool blocked = false;
+	while (Hp() <= 0) { if (g_req.noAch) blocked = NoAchievements(); Sleep(500); }
+	if (g_req.noAch) Log("achievements blocked: %d", blocked);
 	g_autoKeys = false; // in game: stop pressing OK (it would open the bonfire menu)
 	Sleep(3000);
 	Log("in game, hp %d, last bonfire %d", Hp(), Rd<int32_t>(Rd<uint8_t*>(pChrClassWarp), WARP_OFS));

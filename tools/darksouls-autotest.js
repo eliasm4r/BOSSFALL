@@ -11,7 +11,7 @@ const { findInstallDir } = require('../src/steam.js');
 
 const steamRoot = execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { encoding: 'utf8' }).match(/SteamPath\s+REG_SZ\s+(.+)/)[1].trim();
 const docs = execFileSync('powershell', ['-NoProfile', '-Command', "[Environment]::GetFolderPath('MyDocuments')"], { encoding: 'utf8' }).trim();
-const ctx = { gameDir: id => findInstallDir(id, steamRoot), appData: process.env.APPDATA, docs, modsSrc: path.join(__dirname, '..', 'src', 'mods') };
+const ctx = { noAchievements: true, gameDir: id => findInstallDir(id, steamRoot), appData: process.env.APPDATA, docs, modsSrc: path.join(__dirname, '..', 'src', 'mods') };
 const OUT = path.join(__dirname, 'dsr-shots');
 const PROC = 'DarkSoulsRemastered';
 const sleep = ms => new Promise(r => setTimeout(r, ms));

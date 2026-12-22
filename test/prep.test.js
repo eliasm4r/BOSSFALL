@@ -303,3 +303,40 @@ test('Dark Souls Remastered: needs a save, copies it, never replaces another din
   assert.throws(() => prepareBoss(ctx, '570940', 'Taurus Demon'), /autre mod/);
   assert.strictEqual(fs.readFileSync(path.join(game, 'dinput8.dll'), 'utf8'), 'SOMEONE ELSE');
 });
+
+test('Sekiro: every boss has its own reflection, three different tools; the real save is only copied', () => {
+  const { sekiroRequest } = require('../src/prep.js');
+  const bosses = require('../src/bosses.json').find(g => g.appid === 814380).bosses;
+  const SEK = require('../src/sekiro.json');
+  for (const b of bosses) for (let i = 0; i < 100; i++) {
+    const req = sekiroRequest(b);
+    assert.ok(req, 'no Sekiro data for ' + b);
+    const eq = [...req.matchAll(/^equip (\d) (\d+)$/gm)].map(m => [+m[1], +m[2]]);
+    assert.deepStrictEqual(eq.map(e => e[0]), [1, 0, 2, 4]);
+    assert.ok(SEK.arts.some(a => a[0] === eq[0][1] && a[1] <= SEK.bosses[b].tier), b);
+    assert.strictEqual(new Set(eq.slice(1).map(e => SEK.tools.findIndex(f => f.flat().includes(e[1])))).size, 3);
+    for (const [, id] of eq) assert.ok(req.includes(`item 0 ${id} 1\n`), 'equipped but not given: ' + id);
+  }
+  assert.strictEqual(new Set(bosses.map(b => SEK.bosses[b].done)).size, bosses.length);
+  assert.strictEqual(new Set(bosses.map(b => SEK.bosses[b].row)).size, bosses.length);
+  const game = tmp();
+  fs.writeFileSync(path.join(game, 'sekiro.exe'), 'EXE');
+  const ctx = { ...pc({ 814380: game }), appData: tmp() };
+  fs.mkdirSync(path.join(ctx.modsSrc, 'sekiro'));
+  fs.writeFileSync(path.join(ctx.modsSrc, 'sekiro', 'dinput8.dll'), 'BOSSFALL for Sekiro');
+  assert.throws(() => prepareBoss(ctx, '814380', 'Gyoubu Oniwa'), /Aucune sauvegarde/);
+  const save = path.join(ctx.appData, 'Sekiro', '1234');
+  fs.mkdirSync(save, { recursive: true });
+  fs.writeFileSync(path.join(save, 'S0000.sl2'), 'REAL');
+  prepareBoss(ctx, '814380', 'Gyoubu Oniwa');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'S0000.sl2'), 'utf8'), 'REAL');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'S0000.bf2'), 'utf8'), 'REAL');
+  const req = () => fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8');
+  assert.match(req(), /^reflection 1$/m);
+  assert.doesNotMatch(req(), /noachievements/);
+  prepareBoss({ ...ctx, noAchievements: true }, '814380', 'Gyoubu Oniwa'); // Settings: achievements off
+  assert.match(req(), /^noachievements$/m);
+  fs.writeFileSync(path.join(game, 'dinput8.dll'), 'SOMEONE ELSE');
+  assert.throws(() => prepareBoss(ctx, '814380', 'Gyoubu Oniwa'), /autre mod/);
+  assert.strictEqual(fs.readFileSync(path.join(game, 'dinput8.dll'), 'utf8'), 'SOMEONE ELSE');
+});

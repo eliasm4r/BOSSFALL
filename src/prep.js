@@ -19,7 +19,9 @@ function copyTree(src, dst, keep = () => true) {
 
 // The request only counts for a game launched from BOSSFALL: past this delay, a normal launch stays normal.
 const VALID_S = 15 * 60;
-const request = boss => JSON.stringify({ boss, until: Math.floor(Date.now() / 1000) + VALID_S });
+// noAchievements (Settings): the mods then keep the game from unlocking Steam achievements during the fight.
+const request = (boss, ctx) => JSON.stringify({ boss, until: Math.floor(Date.now() / 1000) + VALID_S, ...(ctx.noAchievements && { noAchievements: 1 }) });
+const noAch = ctx => ctx.noAchievements ? 'noachievements\n' : ''; // same, for the native mods
 
 // Reads {"done": boss} / {"lost": boss} from a file the mod wrote, and consumes it.
 function readResult(file, boss) {
@@ -56,7 +58,7 @@ const isaac = {
     // Isaac reads a mod's data from data/<directory in metadata.xml>/saveN.dat, N = the save slot in use.
     const dataDir = path.join(this.dir(ctx), 'data', 'bossfall');
     fs.mkdirSync(dataDir, { recursive: true });
-    for (const n of [1, 2, 3]) fs.writeFileSync(path.join(dataDir, `save${n}.dat`), request(boss));
+    for (const n of [1, 2, 3]) fs.writeFileSync(path.join(dataDir, `save${n}.dat`), request(boss, ctx));
     return { msg: tr(`Lance une NOUVELLE partie : tu arriveras devant ${boss} avec des objets aléatoires.`, `Start a NEW run: you will arrive in front of ${boss} with random items.`) };
   },
   result(ctx, boss) {
@@ -124,7 +126,7 @@ const terraria = {
     const dir = path.join(this.save(ctx), 'BossFall');
     fs.mkdirSync(dir, { recursive: true });
     fs.rmSync(path.join(dir, 'result.json'), { force: true });
-    fs.writeFileSync(path.join(dir, 'request.json'), request(boss));
+    fs.writeFileSync(path.join(dir, 'request.json'), request(boss, ctx));
     return { msg: tr(`tModLoader se lance : ne touche à rien, ${boss} arrive tout seul (la 1re fois, le monde se génère, ~1 min).`, `tModLoader is starting: don't touch anything, ${boss} comes on its own (the first time, the world generates, ~1 min).`), launch: TML };
   },
   result(ctx, boss) {
@@ -164,7 +166,7 @@ const bepinex = (name, appid, exe, mod, msg, notDirect = []) => {
       if (notDirect.includes(boss)) return null;
       g.install(ctx);
       fs.rmSync(path.join(g.plugin(ctx), 'result.json'), { force: true });
-      fs.writeFileSync(path.join(g.plugin(ctx), 'request.json'), request(boss));
+      fs.writeFileSync(path.join(g.plugin(ctx), 'request.json'), request(boss, ctx));
       return { msg: msg(boss) };
     },
     result(ctx, boss) {
@@ -246,7 +248,7 @@ const eldenring = {
     if (!copies) throw new Error(tr('Aucune sauvegarde d\'Elden Ring trouvée : il faut un personnage pour jouer ce boss.', 'No Elden Ring save found: you need a character to play this boss.'));
     const f = this.folder(ctx);
     fs.rmSync(path.join(f, 'result.json'), { force: true });
-    fs.writeFileSync(path.join(f, 'request.txt'), req);
+    fs.writeFileSync(path.join(f, 'request.txt'), req + noAch(ctx));
     return {
       msg: tr(`Elden Ring se lance hors ligne (sans anti-triche) : choisis « Continuer », tu seras téléporté devant ${boss} avec un stuff aléatoire dans ton inventaire (à équiper). Ta vraie sauvegarde n'est pas touchée.`, `Elden Ring is starting offline (no anti-cheat): pick “Continue”, you will be teleported in front of ${boss} with random gear in your inventory (to equip). Your real save is not touched.`),
       run: { file: path.join(f, 'modengine2_launcher.exe'), args: ['-t', 'er', '-p', this.game(ctx), '-c', path.join(f, 'config_eldenring.toml')] },
@@ -327,7 +329,7 @@ const darksouls = {
     this.install(ctx);
     const f = path.join(this.dir(ctx), 'BossFall');
     fs.rmSync(path.join(f, 'result.json'), { force: true });
-    fs.writeFileSync(path.join(f, 'request.txt'), req);
+    fs.writeFileSync(path.join(f, 'request.txt'), req + noAch(ctx));
     return { msg: tr(`Dark Souls se lance : choisis « Continuer », tu seras téléporté devant ${boss}, au bon niveau, avec un stuff aléatoire déjà équipé. Ta vraie sauvegarde n'est pas touchée.`, `Dark Souls is starting: pick “Continue”, you will be teleported in front of ${boss}, at the right level, with random gear already equipped. Your real save is not touched.`) };
   },
   result(ctx, boss) {
@@ -335,9 +337,70 @@ const darksouls = {
   },
 };
 
-const ALL = { 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
+// Sekiro: the boss's own "Reflection of Strength" (the game's rematch), started by the mod in a copy of the save.
+// done = the "beaten" flag of that reflection, vit/atk/gourd = what a player usually has there, tier = how upgraded the tools are.
+const SEK = require('./sekiro.json');
+function sekiroRequest(boss, rand = Math.random, autotest = null) {
+  const b = SEK.bosses[boss];
+  if (!b) return null;
+  const draw = a => a.splice(Math.floor(rand() * a.length), 1)[0];
+  const art = draw(SEK.arts.filter(a => a[1] <= b.tier))[0];
+  const families = [...SEK.tools];
+  const tools = [1, 2, 3].map(() => draw(draw(families).slice(0, b.tier + 1).flat())); // three different tools
+  const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `reflection ${b.row}`, `done ${b.done} ${b.story || 0}`, `stats ${b.vit} ${b.atk} ${b.gourd}`,
+    ...[2300, 2310, 3000].map(id => `item 0x40000000 ${id} 1`), 'item 0x40000000 1000 15', // sword, prosthetic arm, gourd, emblems
+    ...[...SEK.skills, art, ...tools].map(id => `item 0 ${id} 1`),
+    `equip 1 ${art}`, ...tools.map((id, i) => `equip ${2 * i} ${id}`)];
+  if (autotest) lines.push(`autotest ${autotest}`, `kill ${b.kill.join(' ')}`);
+  return lines.join('\n') + '\n';
+}
+const sekiro = {
+  name: 'Sekiro',
+  exe: 'sekiro.exe',
+  dir(ctx) {
+    const d = ctx.gameDir('814380');
+    if (!d || !fs.existsSync(path.join(d, 'sekiro.exe'))) throw new Error(tr('Dossier de Sekiro introuvable : choisis sekiro.exe via le bouton « Boss » du jeu.', 'Sekiro folder not found: pick sekiro.exe with the game\'s “Bosses” button.'));
+    return d;
+  },
+  saves: ctx => path.join(ctx.appData, 'Sekiro'),
+  ours(ctx) { const f = path.join(this.dir(ctx), 'dinput8.dll'); return !fs.existsSync(f) || fs.readFileSync(f).includes(Buffer.from('BOSSFALL for Sekiro')); },
+  status(ctx) {
+    let d = null;
+    try { d = this.dir(ctx); } catch {}
+    return [
+      { label: tr('Jeu trouvé', 'Game found'), ok: !!d },
+      { label: 'Mod BOSSFALL (dinput8.dll)', ok: !!d && fs.existsSync(path.join(d, 'dinput8.dll')) && this.ours(ctx), auto: true },
+    ];
+  },
+  install(ctx) {
+    if (!this.ours(ctx)) throw new Error(tr('un autre mod dinput8.dll est déjà installé dans le dossier du jeu : retire-le pour utiliser BOSSFALL.', 'another dinput8.dll mod is already in the game folder: remove it to use BOSSFALL.'));
+    fs.copyFileSync(path.join(ctx.modsSrc, 'sekiro', 'dinput8.dll'), path.join(this.dir(ctx), 'dinput8.dll'));
+    fs.mkdirSync(path.join(this.dir(ctx), 'BossFall'), { recursive: true });
+  },
+  prepare(ctx, boss, autotest) {
+    const req = sekiroRequest(boss, Math.random, autotest);
+    if (!req) return null;
+    let copies = 0;
+    const root = this.saves(ctx);
+    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      const sl2 = path.join(root, id, 'S0000.sl2');
+      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'S0000.bf2')); copies++; }
+    }
+    if (!copies) throw new Error(tr('Aucune sauvegarde de Sekiro : lance le jeu une fois et joue jusqu\'au temple délabré (après le prologue), BOSSFALL en fera une copie à chaque combat.', 'No Sekiro save: start the game once and play up to the Dilapidated Temple (after the prologue), BOSSFALL will copy it for every fight.'));
+    this.install(ctx);
+    const f = path.join(this.dir(ctx), 'BossFall');
+    fs.rmSync(path.join(f, 'result.json'), { force: true });
+    fs.writeFileSync(path.join(f, 'request.txt'), req + noAch(ctx));
+    return { msg: tr(`Sekiro se lance hors ligne : à « Impossible de se connecter », choisis « Annuler », puis « Continuer ». Tu arrives devant ${boss}, avec la vie, l'attaque et la gourde qu'il faut, une technique et trois outils au hasard. Ta vraie sauvegarde n'est pas touchée.`, `Sekiro is starting offline: at “Unable to connect”, pick “Cancel”, then “Continue”. You arrive in front of ${boss}, with the right health, attack and gourd, a random combat art and three random tools. Your real save is not touched.`) };
+  },
+  result(ctx, boss) {
+    try { return readResult(path.join(this.dir(ctx), 'BossFall', 'result.json'), boss); } catch { return null; }
+  },
+};
+
+const ALL = { 814380: sekiro, 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
 // A game whose mod isn't built/shipped yet launches normally (mods-src/* builds them into src/mods/*).
-const SHIPPED = { 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
+const SHIPPED = { 814380: ['sekiro', 'dinput8.dll'], 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
 const shipped = (ctx, appid) => !SHIPPED[appid] || fs.existsSync(path.join(ctx.modsSrc, ...SHIPPED[appid]));
 const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shipped(ctx, id)));
 
@@ -377,4 +440,4 @@ function setupInstall(ctx) {
   return errors;
 }
 
-module.exports = { darksouls, dsrRequest, eldenring, erRequest, mhwLoadout, prepareBoss, bossResult, exeOf, setupStatus, setupInstall, syncKeys };
+module.exports = { darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhwLoadout, prepareBoss, bossResult, exeOf, setupStatus, setupInstall, syncKeys };

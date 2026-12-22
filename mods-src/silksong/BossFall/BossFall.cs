@@ -39,6 +39,7 @@ namespace BossFall
 			if (long.TryParse(Num(json, "until"), out long until) && Now() > until) { Logger.LogInfo("request expired"); return; }
 			if (boss == null || !Fights.All.TryGetValue(boss, out fight)) { Logger.LogWarning("unknown boss " + boss); return; }
 			Active = true;
+			if (Num(json, "noAchievements") == "1") Logger.LogInfo("achievements blocked: " + NoAchievements.Block());
 			new Harmony("bossfall.silksong").PatchAll(typeof(Hooks));
 			Logger.LogInfo("request " + boss + (autotest != null ? " autotest=" + autotest : ""));
 		}

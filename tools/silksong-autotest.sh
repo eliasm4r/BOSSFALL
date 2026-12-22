@@ -18,7 +18,7 @@ mkdir -p "$P"; cp /e/BossRush/mods-src/silksong/BossFall/bin/Release/netstandard
 for arg in "${ARGS[@]}"; do
   boss="${arg%:*}"; mode="${arg##*:}"
   rm -f "$P/result.json"
-  printf '{"boss":"%s","until":%s,"autotest":"%s"}' "$boss" $(( $(date +%s) + 900 )) "$mode" > "$P/request.json"
+  printf '{"boss":"%s","until":%s,"noAchievements":1,"autotest":"%s"}' "$boss" $(( $(date +%s) + 900 )) "$mode" > "$P/request.json"
   (cd "$G" && "./$EXE" -batchmode -nographics -logFile "$(cygpath -w $TEMP/silksong-test.log)" >/dev/null 2>&1 &)
   t=0; until [ -f "$P/result.json" ] || [ $t -ge ${WAIT:-150} ]; do sleep 2; t=$((t+2)); done
   sleep 5

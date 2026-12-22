@@ -104,7 +104,7 @@ const steamRoot = () => { try { return execFileSync('reg', ['query', 'HKCU\\Soft
 const gameDir = appid => { const p = readJson('settings.json', {}).paths?.[appid]; return p ? path.dirname(p) : findInstallDir(appid, steamRoot()); };
 // AZERTY keyboards (French, Belgian, Luxembourg, Monaco): games get ZQSD instead of WASD.
 const azerty = (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
-const prepCtx = () => ({ gameDir, azerty, docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
+const prepCtx = () => ({ noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty, docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
 ipcMain.handle('boss:prepare', (_, appid, boss) => {
   try {
     const { run, ...r } = prepareBoss(prepCtx(), appid, boss) || {};

@@ -307,6 +307,8 @@
       <p class="dim">${tr('Seul celui qui crée le salon en a besoin. Les profils Steam doivent avoir « Détails des jeux » en Public.', 'Only the room creator needs one. Steam profiles must have “Game details” set to Public.')}</p>
       <label for="vol">${tr('Volume du son', 'Sound volume')}</label>
       <input id="vol" type="range" min="0" max="1" step="0.05" value="${settings.volume ?? 1}">
+      <label class="opt"><input id="noach" type="checkbox" ${settings.noAchievements === false ? '' : 'checked'}> ${tr('Ne pas débloquer de succès Steam pendant les combats', 'Do not unlock Steam achievements during fights')}</label>
+      <p class="dim">${tr('Pour les jeux que BOSSFALL lance devant le boss. Isaac : pas pris en charge.', 'For the games BOSSFALL starts in front of the boss. Isaac: not supported.')}</p>
       <p class="dim">${tr('Les règles de la partie (nombre de boss, boss difficiles…) se règlent dans le salon.', 'Game rules (number of bosses, hard bosses…) are set in the room.')}</p>
       <div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button><button data-act="saveopts">${tr('Enregistrer', 'Save')}</button></div>`);
   }
@@ -646,7 +648,7 @@
       }
       case 'pickloadout': { const r = loadoutPick; loadoutPick = null; closeModal(); render(); return r?.(+el.dataset.i); }
       case 'close': loadoutPick?.(null); loadoutPick = null; closeModal(); return render();
-      case 'saveopts': settings.steamKey = $('#key').value.trim(); save(); closeModal(); return toast(tr('Réglages enregistrés.', 'Settings saved.'));
+      case 'saveopts': settings.steamKey = $('#key').value.trim(); settings.noAchievements = $('#noach').checked; save(); closeModal(); return toast(tr('Réglages enregistrés.', 'Settings saved.'));
       case 'quit': return home();
       case 'toggle': return act({ a: 'toggle', id: raw });
       case 'bosses': e.stopPropagation(); return bossesModal(id);

@@ -39,6 +39,7 @@ namespace BossFall
 			if (long.TryParse(Num(json, "until"), out until) && Now() > until) { Logger.LogInfo("request expired"); return; }
 			if (boss == null || !Fights.All.TryGetValue(boss, out fight)) { Logger.LogWarning("unknown boss " + boss); return; }
 			Active = true;
+			if (Num(json, "noAchievements") == "1") Logger.LogInfo("achievements blocked: " + NoAchievements.Block());
 			new Harmony("bossfall.cuphead").PatchAll(typeof(NoSave));
 			Logger.LogInfo("request " + boss + (autotest != null ? " autotest=" + autotest : ""));
 		}

@@ -61,6 +61,10 @@ namespace BossFall
 					Main.musicVolume = 0f; Main.soundVolume = 0f; Main.ambientVolume = 0f;
 					SDL2.SDL.SDL_MinimizeWindow(Main.instance.Window.Handle);
 				}
+				if (r.TryGetProperty("noAchievements", out _)) { // both the game's own list and Steam's go through Complete
+					MonoModHooks.Add(typeof(Terraria.Achievements.AchievementCondition).GetMethod("Complete"), (Action<Action<Terraria.Achievements.AchievementCondition>, Terraria.Achievements.AchievementCondition>)((orig, self) => { }));
+					Log("achievements blocked");
+				}
 				Log("request " + boss + (Autotest != null ? " autotest=" + Autotest : ""));
 				return true;
 			}

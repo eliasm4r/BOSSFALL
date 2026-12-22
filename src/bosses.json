@@ -188,6 +188,7 @@
   {
     "appid": 814380,
     "name": "Sekiro: Shadows Die Twice",
+    "ready": true,
     "wiki": "sekiro",
     "bosses": [
       "Gyoubu Oniwa",

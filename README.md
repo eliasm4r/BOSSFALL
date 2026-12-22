@@ -116,10 +116,11 @@ yourself and press **Beaten** or **Failed**.
 | The Binding of Isaac: Rebirth (Repentance) | ✅ | ✅ | ✅ |
 | Elden Ring (through Mod Engine 2, offline) | ✅ | ✅ beta | ✅ |
 | Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
+| Sekiro: Shadows Die Twice (offline) | ✅ | ✅ | ✅ |
 | Monster Hunter: World | — | pick 1 of 3 sets | — |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
 
-Being worked on: Sekiro, Elden Ring Nightreign, Monster Hunter: World in game.
+Being worked on: Elden Ring Nightreign, Monster Hunter: World in game.
 
 ## FAQ
 
@@ -128,10 +129,20 @@ Being worked on: Sekiro, Elden Ring Nightreign, Monster Hunter: World in game.
 
 <br>
 
-No. The mods play a separate copy (Elden Ring and Dark Souls redirect the game to a BOSSFALL save, Hollow Knight,
+No. The mods play a separate copy (Elden Ring, Dark Souls and Sekiro redirect the game to a BOSSFALL save, Hollow Knight,
 Silksong and Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world). The only feature that
 replaces a save file is **Démarrer devant le boss** in a game's Boss window, which you set up yourself, and it copies
 your current saves aside first.
+
+</details>
+
+<details>
+<summary><b>Will the fights unlock Steam achievements?</b></summary>
+
+<br>
+
+No, unless you untick it in **Settings**: the mods keep the game from sending achievements and statistics to Steam
+during a BOSSFALL fight. Isaac is not covered (its Lua mods cannot do that), nor are the games without a mod.
 
 </details>
 
@@ -140,7 +151,7 @@ your current saves aside first.
 
 <br>
 
-Elden Ring and Dark Souls Remastered fights run **offline**: Elden Ring starts through Mod Engine 2 without
+Elden Ring, Dark Souls Remastered and Sekiro fights run **offline**: Elden Ring starts through Mod Engine 2 without
 Easy Anti-Cheat, which is why it shows *"Inappropriate activity detected. Unable to use online features."* on the title
 screen; that message only means online play is off for that session. Do not take a BOSSFALL save online.
 
@@ -169,8 +180,8 @@ npm test         # self-tests (no window)
 npm run dist     # build dist\BOSSFALL-Setup.exe
 ```
 
-The game mods live in `mods-src/` (C# BepInEx plugins, a tModLoader mod, native C++ DLLs for Elden Ring and
-Dark Souls); their built copies are shipped from `src/mods/`. `tools/*-autotest.*` run each mod against the real game,
+The game mods live in `mods-src/` (C# BepInEx plugins, a tModLoader mod, native C++ DLLs for Elden Ring,
+Dark Souls and Sekiro); their built copies are shipped from `src/mods/`. `tools/*-autotest.*` run each mod against the real game,
 muted and off screen.
 
 ## Legal

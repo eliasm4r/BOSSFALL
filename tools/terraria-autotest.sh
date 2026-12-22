@@ -12,7 +12,7 @@ trap 'kill $MUTE 2>/dev/null' EXIT
 sleep 3
 run() { # boss mode
   mkdir -p "$B"; rm -f "$B/result.json"
-  printf '{"boss":"%s","until":%s,"autotest":"%s"}' "$1" $(( $(date +%s) + 900 )) "$2" > "$B/request.json"
+  printf '{"boss":"%s","until":%s,"noAchievements":1,"autotest":"%s"}' "$1" $(( $(date +%s) + 900 )) "$2" > "$B/request.json"
   cmd //c start steam://rungameid/1281930
   powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/bg-window.ps1)" dotnet 120 > /dev/null &  # off screen, never focused
   local t=0

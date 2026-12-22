@@ -12,6 +12,7 @@
 // Saves: the game is pointed to ER0000.bf2 instead of ER0000.sl2 (the app makes that copy before launch),
 // so the player's real save is never written. Log: bossfall.log next to the DLL.
 #include <windows.h>
+#include "../../shared/no_achievements.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -323,7 +324,7 @@ static int PlayerHp() {
 
 // ---------- request / result ----------
 struct Request {
-	long long until = 0; std::string boss, autotest; int warp = 0; uint32_t done = 0;
+	long long until = 0; std::string boss, autotest; bool noAch = false; int warp = 0; uint32_t done = 0;
 	std::vector<std::pair<uint32_t, int>> flags;
 	int runeLevel = 0, flaskLv = -1, charges = 0; // character level and flasks for this point of the game (0 / -1: leave)
 	struct It { int id, qty, lvl; }; std::vector<It> items, weapons; // weapons: candidates, the first 2 the character can wield are given
@@ -338,6 +339,7 @@ static bool ReadRequest(Request& r) {
 		if (k == "until") s >> r.until;
 		else if (k == "boss") { std::getline(s, r.boss); r.boss.erase(0, r.boss.find_first_not_of(' ')); }
 		else if (k == "warp") s >> r.warp;
+		else if (k == "noachievements") r.noAch = true;
 		else if (k == "autotest") s >> r.autotest;
 		else if (k == "done") s >> r.done;
 		else if (k == "flag") { uint32_t id; int v; s >> id >> v; r.flags.push_back({ id, v }); }
@@ -416,7 +418,8 @@ static DWORD WINAPI Main(void*) {
 		ItemGive, GetWeaponParam, EquipGear, LuaWarp, Get("MapItemMan"), Get("CSLuaEventManager"), Get("CSEventFlagMan"), Get("WorldChrMan"));
 
 	// The player picks "Continue" on the title screen; wait until the character stands in the world.
-	while (PlayerHp() <= 0) Sleep(500);
+	bool blocked = false;
+	while (PlayerHp() <= 0) { if (req.noAch && !blocked && (blocked = NoAchievements())) Log("achievements blocked"); Sleep(500); }
 	g_autoKeys = false; // in game: the fake pad lets go
 	Sleep(3000);
 	Log("in game, hp %d", PlayerHp());
