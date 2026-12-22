@@ -1,4 +1,4 @@
-# Self-test of the Monster Hunter: World mod: python tools/mhw-autotest.py ["Boss" ...]   (needs Pillow; about 80 s per boss)
+# Self-test of the Monster Hunter: World mod: python tools/mhw-autotest.py ["Boss:class 0-13" ...]   (needs Pillow; about 80 s per boss)
 # The game runs on a hidden Windows desktop (never on screen, never focused), muted by the mod before its first sound.
 # A fake pad goes from the title screen to the village and opens the equipment screen; the pictures, taken by the mod
 # itself, go to tools/mhw-shots/. The player's save must come out unchanged: checked at the end.
@@ -39,8 +39,9 @@ def shot(file):
     b = open(DIR + '/shot.raw', 'rb').read(); w, h, f = struct.unpack('3i', b[:12])
     Image.frombuffer('RGB', (w, h), b[12:], 'raw', 'BGRX' if f in (87, 88, 91) else 'RGBX', 0, 1).save(file)
 
-def run(boss):
-    drawn = json.loads(subprocess.run(['node', '-e', "console.log(JSON.stringify(require('./src/prep.js').mhwLoadout(process.argv[1])))", boss], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout)
+def run(arg):
+    boss, cls = (arg.split(':') + ['0'])[:2]
+    drawn = json.loads(subprocess.run(['node', '-e', "console.log(JSON.stringify(require('./src/prep.js').mhwLoadout(process.argv[1], +process.argv[2])))", boss, cls], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout)
     for f in ('bossfall.log', 'pad.txt'):
         if os.path.exists(DIR + '/' + f): os.remove(DIR + '/' + f)
     open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {' '.join(map(str, drawn['set']))}\nnoachievements\nautotest look\n")
@@ -49,9 +50,9 @@ def run(boss):
         end = time.time() + 110
         while time.time() < end and not re.search(r'stage [1-9]', log()): pad('A', wait=.4) if 'pad read' in log() else time.sleep(.5)
         time.sleep(9)
-        pad('B', 'A', 'B', 'B', wait=.8); pad('START', wait=1.5); pad('UP', wait=.6); shot(f'{OUT}/{boss}_state.png'); pad('A', wait=2); shot(f'{OUT}/{boss}_gear.png')
+        pad('B', 'A', 'B', 'B', wait=.8); pad('START', wait=1.5); pad('UP', wait=.6); shot(f'{OUT}/{boss}_{cls}_state.png'); pad('A', wait=2); shot(f'{OUT}/{boss}_{cls}_gear.png')
         l = log()
-        print(boss, '->', 'GEAR WORN' if re.search(r'stage [1-9]\d*, gear worn: 1', l) else 'GEAR NOT WORN', '|', ' / '.join(drawn['lines']), '| save writes ignored:', l.count('save write ignored'), '| achievements blocked:', 'achievements blocked' in l, flush=True)
+        s = drawn['show']; print(arg, '->', 'GEAR WORN' if re.search(r'stage [1-9]\d*, gear worn: 1', l) else 'GEAR NOT WORN', '|', s['weapon'], [p['name'] for p in s['armor']], [j['name'] for j in s['jewels']], '| save writes ignored:', l.count('save write ignored'), '| achievements blocked:', 'achievements blocked' in l, flush=True)
     finally: subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True); time.sleep(3)
 
 if 'MonsterHunterWorld.exe' in subprocess.run(['tasklist'], capture_output=True, text=True, errors='replace').stdout: sys.exit('Monster Hunter is already running')
@@ -63,7 +64,7 @@ sys.stdout.reconfigure(encoding='utf-8'); os.makedirs(OUT, exist_ok=True); os.ma
 shutil.copyfile(ROOT + '/mods-src/mhw/BossFall/dinput8.dll', dll)
 try:
     p = open(GAME + '/graphics_option_preset.ini').read().split('[GraphicsOption_0]')[1].split('[GraphicsOption_1]')[0]
-    for boss in sys.argv[1:] or ['Teostra', 'Fatalis']:
+    for boss in sys.argv[1:] or ['Teostra:0', 'Fatalis:10']:
         open(INI, 'w').write('[GraphicsOption]' + p.replace('ScreenMode=Borderless', 'ScreenMode=Windowed').replace('1920x1080', '1280x720').replace('FrameRate=60', 'FrameRate=30'))
         run(boss)
 finally: # the player's video settings and sound come back

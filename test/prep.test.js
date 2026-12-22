@@ -213,47 +213,50 @@ test('findInstallDir finds a game in a second Steam library', () => {
   assert.strictEqual(findInstallDir(1, root), null);
 });
 
-test('MH World: 3 random sets of armor + jewels for the boss, weapon free, no result to wait for', () => {
-  const { mhwLoadout } = require('../src/prep.js');
-  const MHW = require('../src/mhw.json');
-  const game = tmp(), modsSrc = tmp(), { pickGear } = require('../src/prep.js');
+test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the boss, worn by the mod', () => {
+  const { mhwLoadout, mhwWeapons, drawGear, pickGear } = require('../src/prep.js');
+  const MHW = require('../src/mhw.json'), bosses = require('../src/bosses.json').find(g => g.appid === 582010).bosses;
+  const game = tmp(), modsSrc = tmp(), PARTS = ['head', 'chest', 'gloves', 'waist', 'legs'];
   fs.mkdirSync(path.join(modsSrc, 'mhw'));
   fs.writeFileSync(path.join(modsSrc, 'mhw', 'dinput8.dll'), 'BOSSFALL for Monster Hunter: World');
-  const r = prepareBoss({ ...pc(), modsSrc, gameDir: () => null }, '582010', 'Teostra'); // game folder unknown: by hand
-  assert.ok(r.manual && !r.inGame);
-  assert.strictEqual(r.choices.length, 3);
-  for (const lines of r.choices) {
-    assert.strictEqual(lines.length, 6); // 5 armor pieces + jewels
-    for (const l of lines.slice(0, 5)) { // high rank, rarity 6-7 for Teostra, never weak to fire
-      const p = MHW.pieces.find(x => l.endsWith(' : ' + x.name));
-      assert.ok(p && p.rarity >= 6 && p.rarity <= 7 && p.res.fire >= 0, l);
-    }
-  }
-  // first jewel guards against the boss when one fits (every run: random pieces)
-  for (let i = 0; i < 50; i++) {
-    const j = mhwLoadout('Teostra').lines[5];
-    if (!j.includes('aucun')) assert.match(j, /^Joyaux : (Fire Res Jewel|Antiblast Jewel)/);
-  }
-  for (const boss of require('../src/bosses.json').find(g => g.appid === 582010).bosses) assert.ok(mhwLoadout(boss), boss);
+  const byHand = prepareBoss({ ...pc(), modsSrc, gameDir: () => null }, '582010', 'Teostra'); // game folder unknown
+  assert.ok(byHand.manual && !byHand.inGame);
+  assert.strictEqual(byHand.classes.length, 14);
 
-  // with the game installed: the mod gets the set that was picked, jewels in slots that fit them
+  for (const boss of bosses) for (let cls = 0; cls < 14; cls++) {
+    const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && w.rarity >= b.cap - 1 && w.rarity <= b.cap), fair = mhwWeapons(boss, cls);
+    assert.ok(fair.length >= 3, `${boss} ${cls}: ${fair.length}`);
+    assert.ok(all.filter(w => w.power >= Math.max(...fair.map(x => x.power))).length > all.length / 4, `${boss} ${cls}: too strong`);
+    for (const w of fair) assert.ok(!w.el || b.weak.includes(w.el), w.name);
+    const { set, show } = mhwLoadout(boss, cls);
+    assert.strictEqual(set.length, 25);
+    assert.ok([show.weapon, ...show.armor].every(x => /^https:/.test(x.img)));
+    const items = [MHW.weapons.find(w => w.cls === cls && w.id === set[1]), ...PARTS.map((t, k) => MHW.pieces.find(p => p.type === t && p.id === set[2 + k]))];
+    items.forEach((it, k) => {
+      if (k) assert.ok(b.elements.every(e => it.res[e] >= 0), it.name); // never weak to the boss
+      for (let j = 0; j < 3; j++) { // every slot filled, by a jewel that fits
+        const id = set[7 + 3 * k + j];
+        assert.strictEqual(id === -1, !it.slots[j]);
+        if (id !== -1) assert.ok(MHW.jewels.find(x => x.id === id).slot <= it.slots[j]);
+      }
+    });
+    if (cls !== 11) assert.ok(!show.jewels.some(j => j.skill === 'Bow Charge Plus')); // no jewel for another weapon
+  }
+  for (let i = 0; i < 50; i++) { // the first jewel guards against the boss
+    const j = mhwLoadout('Teostra', 0).show.jewels[0];
+    if (j) assert.match(j.name, /^(Fire Res Jewel|Antiblast Jewel)/);
+  }
+
+  // with the game installed: the mod gets the set that was picked
   fs.writeFileSync(path.join(game, 'MonsterHunterWorld.exe'), '');
   const ctx = { ...pc(), modsSrc, gameDir: () => game };
-  const p = prepareBoss(ctx, '582010', 'Fatalis');
-  assert.ok(p.inGame);
+  assert.ok(prepareBoss(ctx, '582010', 'Fatalis').inGame);
+  const choices = drawGear(ctx, '582010', 'Fatalis', 9);
+  assert.strictEqual(new Set(choices.map(c => c.weapon.name)).size, 3);
   pickGear(ctx, '582010', 'Fatalis', 1);
-  const req = fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8');
-  const set = req.match(/^set (.+)$/m)[1].split(' ').map(Number);
-  assert.strictEqual(set.length, 20);
-  ['head', 'chest', 'gloves', 'waist', 'legs'].forEach((type, k) => {
-    const piece = MHW.pieces.find(x => x.type === type && x.id === set[k]);
-    assert.ok(p.choices[1][k].endsWith(' : ' + piece.name));
-    for (let j = 0; j < 3; j++) {
-      const id = set[5 + 3 * k + j];
-      assert.strictEqual(id === -1, !piece.slots[j]);
-      if (id !== -1) assert.ok(MHW.jewels.find(x => x.id === id).slot <= piece.slots[j]);
-    }
-  });
+  const set = fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8').match(/^set (.+)$/m)[1].split(' ').map(Number);
+  assert.strictEqual(set[0], 9);
+  assert.strictEqual(MHW.weapons.find(w => w.cls === 9 && w.id === set[1]).name, choices[1].weapon.name);
   fs.writeFileSync(path.join(game, 'dinput8.dll'), 'another mod'); // never replaced: gear by hand
   assert.strictEqual(prepareBoss(ctx, '582010', 'Fatalis').inGame, false);
   assert.strictEqual(fs.readFileSync(path.join(game, 'dinput8.dll'), 'utf8'), 'another mod');

@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { resolveSteamId, ownedGames, commonAppids, findInstallDir } = require('./src/steam.js');
-const { prepareBoss, pickGear, bossResult, exeOf, setupStatus, setupInstall } = require('./src/prep.js');
+const { prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall } = require('./src/prep.js');
 const { execFileSync, execFile } = require('child_process');
 const { bossImage } = require('./src/wiki.js');
 const { applySave } = require('./src/saves.js');
@@ -113,6 +113,7 @@ ipcMain.handle('boss:prepare', (_, appid, boss) => {
     return { ok: true, ...r, started: !!run };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+ipcMain.handle('boss:draw', (_, appid, boss, cls) => drawGear(prepCtx(), appid, boss, cls));
 ipcMain.handle('boss:gear', (_, appid, boss, i) => { try { pickGear(prepCtx(), appid, boss, i); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('setup:status', () => setupStatus(prepCtx()));
 ipcMain.handle('setup:install', () => setupInstall(prepCtx()));

@@ -167,7 +167,29 @@ a{color:#ff8a96}
 .mini{min-height:30px;padding:0 10px;font-size:12px}
 .mini.set{border-color:var(--red);color:#ffb3bb}
 .box .sub{font-size:18px;margin:20px 0 2px;padding-top:14px;border-top:1px solid #2a1d20}
-.gear{margin:6px 0 4px;padding-left:20px;font-size:14px;line-height:1.55}
+.box.wide{width:min(900px,100%)}
+.box .sub.row{align-items:center}
+.classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin:16px 0}
+.classes button{display:grid;justify-items:center;align-content:center;gap:8px;min-height:112px;padding:10px 6px;font-size:13px}
+.classes button:hover,.classes button:focus-visible{border-color:var(--red);box-shadow:0 0 18px #e0102a55}
+.classes img{width:48px;height:48px;object-fit:contain}
+.gear{display:grid;grid-template-columns:1.7fr repeat(5,1fr);gap:8px;margin:10px 0}
+.gear figure{margin:0;display:flex;flex-direction:column;background:#150c0e;border:1px solid #2a1d20;border-radius:8px;overflow:hidden;font-size:12px}
+.gear img{width:100%;height:118px;object-fit:cover}
+.gear .weapon img{object-fit:contain;object-view-box:inset(12%);background:radial-gradient(circle,#3a0a12,#150c0e 70%)}
+.gear figcaption{padding:7px 8px;line-height:1.3}
+.gear figcaption b{display:block;font-size:14px}
+.gear figcaption span,.jewels span{display:block;color:var(--dim);font-size:11px}
+/* one picture shows the whole armor set: each piece shows its own part of it */
+.gear .p-head{object-view-box:inset(0 22% 75% 22%)}
+.gear .p-chest{object-view-box:inset(12% 8% 48% 8%)}
+.gear .p-gloves{object-view-box:inset(32% 50% 43% 0)}
+.gear .p-waist{object-view-box:inset(39% 14% 28% 14%)}
+.gear .p-legs{object-view-box:inset(60% 8% 0 8%)}
+.jewels{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:0;font-size:12px}
+.jewels li{display:flex;align-items:center;gap:7px;padding:4px 9px 4px 6px;background:#150c0e;border:1px solid #2a1d20;border-radius:6px}
+.jewels img{width:22px;height:22px}
+@media(max-width:760px){.gear{grid-template-columns:repeat(5,1fr)}.gear .weapon{grid-column:1/-1}}
 .boss input{width:20px;height:20px;min-height:0;accent-color:var(--red)}
 .bthumb{width:56px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #2a1d20;background:#000;flex:none}
 .boss.off{opacity:.45}

@@ -398,27 +398,53 @@ const sekiro = {
   },
 };
 
-// MH World: the hunter keeps their weapon; armor + decorations are drawn for the boss (rank and rarity by how late the
-// fight comes, no piece weak to its element, first jewel against its element/ailment). 3 sets are drawn, the player keeps
+// MH World: the player picks a weapon class; weapon, armor and decorations are drawn for the boss (rank and rarity by how
+// late the fight comes, no piece weak to its element, first jewel against its element/ailment). 3 sets are drawn, the player keeps
 // one and the mod makes the hunter wear it (nothing reports the fight). Without the mod it is equipped by hand.
 const MHW = require('./mhw.json');
 const MHW_PARTS = { head: ['Tête', 'Head'], chest: ['Torse', 'Chest'], gloves: ['Bras', 'Arms'], waist: ['Taille', 'Waist'], legs: ['Jambes', 'Legs'] };
-function mhwLoadout(boss, rand = Math.random) { // { lines: what the player reads, set: 5 armor ids + 3 jewel ids per piece }
+// Jewel skills that only help some weapon classes (numbers: MHW.classes), or none we give.
+const MELEE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], RANGED = [11, 12, 13], ONLY_FOR = {
+  'Normal Shots': RANGED, 'Piercing Shots': RANGED, 'Spread/Power Shots': RANGED, 'Special Ammo Boost': RANGED, 'Bow Charge Plus': [11],
+  'Para Functionality': [11], 'Poison Functionality': [11], 'Sleep Functionality': [11], 'Blast Functionality': [11],
+  Handicraft: MELEE, 'Speed Sharpening': MELEE, 'Protective Polish': MELEE, 'Critical Draw': MELEE, 'Horn Maestro': [5], 'Capacity Boost': [7, 9], Artillery: [7, 9, 12, 13],
+  Guard: [0, 1, 6, 7, 9], 'Guard Up': [0, 1, 6, 7, 9], 'Offensive Guard': [0, 1, 6, 7, 9], Focus: [0, 2, 3, 4, 8, 9, 10, 11], 'Power Prolonger': [2, 3, 8, 9, 10],
+  Slugger: [1, 4, 5, 9], 'Stamina Thief': [1, 4, 5, 9], 'Free Elem/Ammo Up': [], 'Elderseal Boost': [],
+};
+const suits = (j, w) => {
+  const el = j.skill.match(/^(Fire|Water|Ice|Thunder|Dragon|Poison|Paralysis|Sleep|Blast) Attack$/)?.[1].toLowerCase();
+  if (el) return w.el === el;
+  return j.skill === 'Non-elemental Boost' ? !w.el : !ONLY_FOR[j.skill] || ONLY_FOR[j.skill].includes(w.cls);
+};
+// The weapons that may be drawn: the boss's rarity, nothing it shrugs off, and neither the strongest nor the weakest quarter.
+function mhwWeapons(boss, cls) {
+  const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && w.rarity >= b.cap - 1 && w.rarity <= b.cap).sort((x, y) => x.power - y.power);
+  const q = Math.floor(all.length / 4), fair = all.slice(q, all.length - q);
+  return fair.filter(w => !w.el || b.weak.includes(w.el));
+}
+// { show: what the player sees, set: weapon class + id, 5 armor ids, 3 jewel ids for the weapon and each piece }
+function mhwLoadout(boss, cls, rand = Math.random) {
   const b = MHW.bosses[boss];
-  if (!b) return null;
+  if (!b || !MHW.classes[cls]) return null;
   const pick = a => a[Math.floor(rand() * a.length)];
   const armor = Object.keys(MHW_PARTS).map(type => pick(MHW.pieces.filter(p => p.type === type && p.rarity >= b.cap - 1 && p.rarity <= b.cap && b.elements.every(e => p.res[e] >= 0))));
-  const slots = armor.flatMap((p, k) => p.slots.map((size, j) => ({ size, at: 3 * k + j }))).sort((x, y) => y.size - x.size);
-  const fits = (j, size) => j.slot <= size && j.rarity <= b.cap;
-  const ids = Array(15).fill(-1);
+  const weapon = pick(mhwWeapons(boss, cls));
+  const slots = [weapon, ...armor].flatMap((p, k) => p.slots.map((size, j) => ({ size, at: 3 * k + j }))).sort((x, y) => y.size - x.size);
+  const fits = (j, size) => j.slot <= size && j.rarity <= b.cap && suits(j, weapon);
+  const ids = Array(18).fill(-1);
   const jewels = slots.map(({ size, at }, i) => {
     const guard = i === 0 && MHW.jewels.filter(j => fits(j, size) && b.protect.includes(j.skill));
     const jewel = pick(guard?.length ? guard : MHW.jewels.filter(j => fits(j, size)));
     ids[at] = jewel.id;
-    return jewel.name;
+    return { name: jewel.name, skill: jewel.skill };
   });
-  return { set: [...armor.map(p => p.id), ...ids],
-    lines: [...armor.map(p => `${tr(...MHW_PARTS[p.type])} : ${p.name}`), `${tr('Joyaux', 'Jewels')} : ${jewels.join(', ') || tr('aucun emplacement', 'no slot')}`] };
+  const url = (p, small = '') => p.startsWith('https:') ? p : MHW.wiki + p.replace('?', small + '?');
+  return { set: [cls, weapon.id, ...armor.map(p => p.id), ...ids],
+    show: {
+      weapon: { name: weapon.name, img: url(weapon.img, '/scale-to-width-down/300'), attack: weapon.attack, affinity: weapon.affinity, el: weapon.el },
+      armor: armor.map(p => ({ part: p.type, label: tr(...MHW_PARTS[p.type]), name: p.name, img: url(p.set || p.img), whole: !!p.set })), // whole: a picture of the full set
+      jewels, jewelImg: url(MHW.jewelImg),
+    } };
 }
 const mhw = {
   name: 'Monster Hunter: World',
@@ -442,11 +468,17 @@ const mhw = {
   },
   prepare(ctx, boss) {
     if (!MHW.bosses[boss]) return null;
-    const drawn = [1, 2, 3].map(() => mhwLoadout(boss)), d = this.dir(ctx);
-    this.sets = drawn.map(x => x.set);
+    const d = this.dir(ctx);
     const inGame = !!d && this.ours(d);
     if (inGame) { this.install(ctx); fs.rmSync(path.join(d, 'BossFall', 'request.txt'), { force: true }); }
-    return { choices: drawn.map(x => x.lines), manual: true, inGame };
+    return { classes: MHW.classes.map(c => ({ name: tr(c.fr, c.en), img: MHW.wiki + c.img })), manual: true, inGame };
+  },
+  // The player chose a weapon class: 3 sets with 3 different weapons (when the class has that many).
+  draw(boss, cls) {
+    const drawn = [];
+    for (let i = 0; drawn.length < 3 && i < 200; i++) { const x = mhwLoadout(boss, cls); if (x && (i > 100 || !drawn.some(y => y.set[1] === x.set[1]))) drawn.push(x); }
+    this.sets = drawn.map(x => x.set);
+    return drawn.map(x => x.show);
   },
   // The player kept set i: the hunter will wear it.
   pick(ctx, boss, i) {
@@ -463,6 +495,7 @@ const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shi
 
 // Returns { msg, launch?, manual? } or null when this game has no mod-driven setup.
 const prepareBoss = (ctx, appid, boss) => games(ctx)[appid]?.prepare(ctx, boss) || null;
+const drawGear = (ctx, appid, boss, cls) => games(ctx)[appid]?.draw?.(boss, cls) || [];
 const pickGear = (ctx, appid, boss, i) => games(ctx)[appid]?.pick?.(ctx, boss, i);
 const bossResult = (ctx, appid, boss) => games(ctx)[appid]?.result(ctx, boss) || null;
 const exeOf = appid => ALL[appid]?.exe || null;
@@ -478,4 +511,4 @@ function setupInstall(ctx) {
   return errors;
 }
 
-module.exports = { darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, prepareBoss, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };
+module.exports = { darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, mhwWeapons, prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };

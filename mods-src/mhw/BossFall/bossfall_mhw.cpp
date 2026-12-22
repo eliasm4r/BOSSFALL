@@ -1,11 +1,11 @@
 // BOSSFALL for Monster Hunter: World (Iceborne, 15.23), installed as dinput8.dll next to MonsterHunterWorld.exe.
 // It forwards DirectInput8Create to the system dinput8.dll and does NOTHING else unless the app left a
 // valid request.txt in <game>\BossFall:
-//   until <unix seconds> / boss <name> / set <head> <chest> <arms> <waist> <legs> <15 decoration ids, 3 per piece, -1 = none> /
+//   until <unix seconds> / boss <name> / set <weapon class> <weapon id> <head> <chest> <arms> <waist> <legs> <18 decoration ids, 3 for the weapon and each piece, -1 = none> /
 //   noachievements / autotest look
 // With a request: the game reads the player's save but NOTHING is written to it for the whole session (Steam's storage
 // functions are replaced) and no online session can be joined; and as soon as the save is read, before a hunter is
-// chosen, every hunter of the save wears the drawn armor (added to the equipment box, and kept as the loadout "BOSSFALL").
+// chosen, every hunter of the save wears the drawn weapon and armor (added to the equipment box, and kept as the loadout "BOSSFALL").
 // Game facts (addresses, offsets) as documented by SharpPluginLoader (MIT).
 #include <windows.h>
 #include <mmdeviceapi.h>
@@ -50,7 +50,7 @@ static void Log(const char* fmt, ...) {
 template <class T> static T Rd(const void* p, size_t off = 0) { return p ? *(T*)((uint8_t*)p + off) : T{}; }
 
 // ---------- request ----------
-struct Set { int armor[5], deco[15]; };
+struct Set { int cls, item[6], deco[18]; }; // item: weapon, then head to legs
 struct Request { long long until = 0; std::string boss, autotest; bool noAch = false; bool gear = false; Set set; };
 static Request g_req;
 static bool ReadRequest() {
@@ -62,7 +62,7 @@ static bool ReadRequest() {
 		else if (k == "boss") { std::getline(s, g_req.boss); g_req.boss.erase(0, g_req.boss.find_first_not_of(' ')); }
 		else if (k == "noachievements") g_req.noAch = true;
 		else if (k == "autotest") s >> g_req.autotest;
-		else if (k == "set") { g_req.gear = true; for (int& a : g_req.set.armor) g_req.gear = g_req.gear && s >> a; for (int& d : g_req.set.deco) g_req.gear = g_req.gear && s >> d; }
+		else if (k == "set") { g_req.gear = bool(s >> g_req.set.cls); for (int& a : g_req.set.item) g_req.gear = g_req.gear && s >> a; for (int& d : g_req.set.deco) g_req.gear = g_req.gear && s >> d; }
 	}
 	in.close();
 	DeleteFileA((g_dir + "\\request.txt").c_str()); // consumed once
@@ -204,20 +204,26 @@ static uint8_t* Equip(uint8_t* h, int i) { return h + 0x41068 + i * 0x98; }
 static uint8_t* Loadout(uint8_t* h, int i) { return h + 0x10CBE8 + i * 0x2B0; }
 static int& Int(uint8_t* p, int ofs) { return *(int*)(p + ofs); }
 static bool Wears(uint8_t* h) {
-	for (int k = 0; k < 5; k++) { int i = Int(h, 0xAC + 4 * k); if (i < 0 || i >= 2500 || Int(Equip(h, i), 0x18) != 0 || Int(Equip(h, i), 0x24) != g_req.set.armor[k]) return false; }
+	for (int k = 0; k < 6; k++) { int i = Int(h, 0xA8 + 4 * k); if (i < 0 || i >= 2500 || Int(Equip(h, i), 0x18) != !k || Int(Equip(h, i), 0x20) != (k ? k - 1 : g_req.set.cls) || Int(Equip(h, i), 0x24) != g_req.set.item[k]) return false; }
 	return true;
 }
 static bool GiveGear(uint8_t* h) {
 	int weapon = Int(h, 0xA8);
 	if (weapon < 0 || weapon >= 2500 || Int(Equip(h, weapon), 0x18) != 1) return false; // no hunter there
-	int at[5], n = 0; // free places of the box (type -1)
-	for (int i = 1; i < 2500 && n < 5; i++) if (Int(Equip(h, i), 0x8) == i && Int(Equip(h, i), 0x18) == -1) at[n++] = i;
-	if (n < 5) return false;
-	for (int k = 0; k < 5; k++) {
+	int at[7], n = 0, insect = -1; // free places of the box (type -1), the player's own kinsect (type 4)
+	for (int i = 1; i < 2500; i++) {
+		if (Int(Equip(h, i), 0x8) != i) continue;
+		if (n < 7 && Int(Equip(h, i), 0x18) == -1) at[n++] = i;
+		if (insect < 0 && Int(Equip(h, i), 0x18) == 4) insect = i;
+	}
+	if (n < 7) return false;
+	if (g_req.set.cls == 10 && insect < 0) { insect = at[6]; auto e = Equip(h, insect); Int(e, 0x18) = 4; Int(e, 0x20) = 0; Int(e, 0x24) = 192; } // none yet: the first one of the game
+	for (int k = 0; k < 6; k++) {
 		auto e = Equip(h, at[k]);
-		Int(e, 0x18) = 0; Int(e, 0x20) = k; Int(e, 0x24) = g_req.set.armor[k]; Int(e, 0x28) = 0; // armor, part, id, level
+		Int(e, 0x18) = !k; Int(e, 0x20) = k ? k - 1 : g_req.set.cls; Int(e, 0x24) = g_req.set.item[k]; Int(e, 0x28) = 0; // weapon or armor, class or part, id, level
+		if (!k && g_req.set.cls == 10) Int(e, 0x3C) = insect;
 		for (int j = 0; j < 3; j++) Int(e, 0x30 + 4 * j) = g_req.set.deco[3 * k + j];
-		Int(h, 0xAC + 4 * k) = at[k]; // worn
+		Int(h, 0xA8 + 4 * k) = at[k]; // worn
 	}
 	int free = 0; while (free < 223 && Int(Loadout(h, free), 0x10C) >= 0) free++; // all taken: the last one, this session only
 	auto l = Loadout(h, free);

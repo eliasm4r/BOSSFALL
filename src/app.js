@@ -297,7 +297,7 @@
   }
 
   /* ---------- modals ---------- */
-  const modal = html => { const m = $('#modal'); m.innerHTML = `<div class="box">${html}</div>`; m.hidden = false; m.querySelector('input,button')?.focus(); };
+  const modal = (html, cls = '') => { const m = $('#modal'); m.innerHTML = `<div class="box ${cls}">${html}</div>`; m.hidden = false; m.querySelector('input,button')?.focus(); };
   const closeModal = () => { $('#modal').hidden = true; $('#modal').innerHTML = ''; };
 
   function opts() {
@@ -592,14 +592,20 @@
     }, 2000);
   }
 
-  let loadoutPick = null; // resolves the open gear choice
-  const gearList = lines => `<ul class="gear">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
-  const chooseLoadout = (boss, choices) => new Promise(res => {
+  let loadoutPick = null; // resolves the open choice (weapon class, then gear)
+  const EL = { fire: ['Feu', 'Fire'], water: ['Eau', 'Water'], ice: ['Glace', 'Ice'], thunder: ['Foudre', 'Thunder'], dragon: ['Dragon', 'Dragon'], poison: ['Poison', 'Poison'], paralysis: ['Paralysie', 'Paralysis'], sleep: ['Sommeil', 'Sleep'], blast: ['Explosion', 'Blast'] };
+  const gearView = g => `<div class="gear"><figure class="weapon"><img src="${esc(g.weapon.img)}" alt=""><figcaption><b>${esc(g.weapon.name)}</b>
+      <span>${tr('Attaque', 'Attack')} ${g.weapon.attack}${g.weapon.affinity ? ` · ${tr('Affinité', 'Affinity')} ${g.weapon.affinity} %` : ''}${g.weapon.el ? ` · ${tr(...EL[g.weapon.el])}` : ''}</span></figcaption></figure>
+    ${g.armor.map(p => `<figure><img class="${p.whole ? 'p-' + p.part : ''}" src="${esc(p.img)}" alt=""><figcaption><span>${esc(p.label)}</span>${esc(p.name)}</figcaption></figure>`).join('')}</div>
+    <ul class="jewels">${g.jewels.map(j => `<li><img src="${esc(g.jewelImg)}" alt=""><div>${esc(j.name)}<span>${esc(j.skill)}</span></div></li>`).join('')}</ul>`;
+  const choose = html => new Promise(res => {
     loadoutPick = res;
-    modal(`<h2>${tr('Choisis ton stuff', 'Pick your gear')}</h2><p class="dim">${tr(`Contre ${esc(boss)}. Arme libre, le reste est tiré au sort.`, `Against ${esc(boss)}. Any weapon, the rest is drawn at random.`)}</p>
-      ${choices.map((c, i) => `<h3 class="sub">${tr('Stuff', 'Gear')} ${i + 1}</h3>${gearList(c)}<div class="row"><span class="spacer"></span><button class="mini" data-act="pickloadout" data-i="${i}">${tr(`Prendre le stuff ${i + 1}`, `Take gear ${i + 1}`)}</button></div>`).join('')}
-      <div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button></div>`);
+    modal(`${html}<div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button></div>`, 'wide');
   });
+  const chooseClass = (boss, classes) => choose(`<h2>${tr('Choisis ta classe d\'arme', 'Pick your weapon class')}</h2><p class="dim">${tr(`Contre ${esc(boss)}. L'arme et le reste du stuff sont ensuite tirés au sort.`, `Against ${esc(boss)}. The weapon and the rest of the gear are then drawn at random.`)}</p>
+      <div class="classes">${classes.map((c, i) => `<button class="g" data-act="pickloadout" data-i="${i}"><img src="${esc(c.img)}" alt="">${esc(c.name)}</button>`).join('')}</div>`);
+  const chooseLoadout = (boss, choices) => choose(`<h2>${tr('Choisis ton stuff', 'Pick your gear')}</h2><p class="dim">${tr(`Contre ${esc(boss)}.`, `Against ${esc(boss)}.`)}</p>
+      ${choices.map((c, i) => `<div class="sub row"><h3>${tr('Stuff', 'Gear')} ${i + 1}</h3><span class="spacer"></span><button class="mini" data-act="pickloadout" data-i="${i}">${tr(`Prendre le stuff ${i + 1}`, `Take gear ${i + 1}`)}</button></div>${gearView(c)}`).join('')}`);
 
   // Launch order: my own link for this game > boss/game link from the list > my program > Steam.
   async function launchCurrent() {
@@ -609,10 +615,13 @@
     const pr = await api.prepareBoss(b.appid, b.name);
     if (!pr.ok) return toast(pr.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     let gear = null;
-    if (pr.choices) { // pick 1 of the gear sets drawn (MH World), then launch; the mod equips it, or it stays on screen to equip by hand
-      const i = await chooseLoadout(b.name, pr.choices);
+    if (pr.classes) { // MH World: a weapon class, then 1 of the gear sets drawn; the mod equips it, or it stays on screen to equip by hand
+      const cls = await chooseClass(b.name, pr.classes);
+      if (cls == null) return;
+      const choices = await api.drawGear(b.appid, b.name, cls);
+      const i = await chooseLoadout(b.name, choices);
       if (i == null) return;
-      gear = pr.choices[i];
+      gear = choices[i];
       const g = pr.inGame ? await api.pickGear(b.appid, b.name, i) : { ok: true };
       if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     }
@@ -623,10 +632,10 @@
     if (!s.ok) return toast(s.error + tr(' — jeu non lancé, rien n\'a été modifié.', ' — game not launched, nothing was changed.'), 7000);
     if (!pr.started) api.launch(target).catch(() => toast(tr('Impossible de lancer le jeu.', 'Could not launch the game.')));
     if (pr.msg && !pr.manual) watchBoss(b);
-    if (gear) return modal(`<h2>${pr.inGame ? tr('Ton stuff contre', 'Your gear against') : tr('À équiper contre', 'Equip against')} ${esc(b.name)}</h2>${gearList(gear)}
+    if (gear) return modal(`<h2>${pr.inGame ? tr('Ton stuff contre', 'Your gear against') : tr('À équiper contre', 'Equip against')} ${esc(b.name)}</h2>${gearView(gear)}
       ${pr.inGame ? `<p>${tr('Ton chasseur le porte dès le chargement de la partie (aussi dans tes tenues, sous le nom « BOSSFALL »). Le jeu reste hors ligne et rien n\'est enregistré pendant cette session : ta sauvegarde reste comme avant.', 'Your hunter wears it as soon as the game loads (also in your loadouts, named “BOSSFALL”). The game stays offline and nothing is saved during this session: your save stays as it was.')}</p>` : ''}
-      <p class="dim">${tr('Avec l\'arme de ton choix. Valide le boss à la main une fois battu.', 'With the weapon of your choice. Validate the boss by hand once beaten.')}</p>
-      <div class="row"><span class="spacer"></span><button data-act="close">OK</button></div>`);
+      <p class="dim">${tr('Valide le boss à la main une fois battu.', 'Validate the boss by hand once beaten.')}</p>
+      <div class="row"><span class="spacer"></span><button data-act="close">OK</button></div>`, 'wide');
     toast(pr.msg || (s.used ? tr(`Sauvegarde devant ${b.name} installée. Lancement…`, `Save in front of ${b.name} in place. Launching…`) : tr(`Lancement de ${g?.name || b.game}…`, `Launching ${g?.name || b.game}…`)), pr.msg ? 8000 : 4000);
   }
 

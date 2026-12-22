@@ -117,7 +117,7 @@ yourself and press **Beaten** or **Failed**.
 | Elden Ring (through Mod Engine 2, offline) | ✅ | ✅ beta | ✅ |
 | Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
 | Sekiro: Shadows Die Twice (offline) | ✅ | ✅ | ✅ |
-| Monster Hunter: World (offline) | — (start the quest yourself) | ✅ pick 1 of 3 sets, worn in game | — |
+| Monster Hunter: World (offline) | — (start the quest yourself) | ✅ pick a weapon class, then 1 of 3 sets (weapon, armor, jewels, with pictures), worn in game | — |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
 
 Being worked on: Elden Ring Nightreign.
