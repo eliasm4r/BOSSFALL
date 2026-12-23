@@ -1,0 +1,33 @@
+// Pictures of the loading and update screens, hidden: python tools/hidden-run.py node_modules/electron/dist/electron.exe tools/update-check.js <folder for the pictures>
+const { app, BrowserWindow, ipcMain } = require('electron');
+const fs = require('fs'), path = require('path'), os = require('os');
+const OUT = process.argv.at(-1);
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'bossfall-upd-')));
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.on('web-contents-created', (_e, wc) => wc.setAudioMuted(true));
+require('../main.js');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let installs = 0;
+ipcMain.removeHandler('update:install'); ipcMain.handle('update:install', () => { installs++; });
+app.whenReady().then(async () => {
+  const W = BrowserWindow.getAllWindows()[0], js = c => W.webContents.executeJavaScript(c, true);
+  const shot = async n => fs.writeFileSync(path.join(OUT, n), (await W.webContents.capturePage()).toPNG());
+  while (!await js(`!!document.querySelector('#name')`)) await wait(50);
+  await js(`document.querySelector('#name').value='Test'`);
+  await wait(2500);
+  await shot('home.png');
+  const send = u => W.webContents.send('update', u), hidden = () => js(`document.querySelector('#update').hidden`);
+  const eq = (what, a, b) => console.log(a === b ? 'ok  ' : 'FAIL', what);
+  send({ old: '0.1.0', v: '0.2.0', p: 0.42 }); await wait(600);
+  await shot('update.png'); eq('shown on home', await hidden(), false);
+  send(null); await wait(200); eq('hidden after an error', await hidden(), true);
+  await js(`document.querySelector('[data-act=solo]').click()`); await wait(500);
+  send({ old: '0.1.0', v: '0.2.0', p: 1, ready: true }); await wait(300);
+  eq('not over a room', await hidden(), true); eq('no install in a room', installs, 0);
+  await js(`document.querySelector('[data-act=quit]').click()`); await wait(500);
+  eq('installs back on home', installs, 1);
+  await js(`document.querySelector('[data-act=updlater]').click()`); await wait(200); eq('play now hides it', await hidden(), true);
+  await js(`document.querySelector('#app').innerHTML='<div class="boot" role="status"><div>BOSSFALL</div><i></i></div>'`); await wait(400);
+  await shot('boot.png');
+  app.exit(0);
+});

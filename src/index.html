@@ -2,9 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src https: wss:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src https: wss:">
 <title>BOSSFALL</title>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cormorant+Garamond:wght@300;400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,8 +15,9 @@
     <feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
 </svg>
-<main id="app"></main>
+<main id="app"><div class="boot" role="status" aria-label="BOSSFALL"><div>BOSSFALL</div><i></i></div></main>
 <div id="modal" hidden></div>
+<div id="update" role="status" hidden></div>
 <div id="toast" aria-live="polite"></div>
 <script src="../node_modules/peerjs/dist/peerjs.min.js"></script>
 <script src="game.js"></script>

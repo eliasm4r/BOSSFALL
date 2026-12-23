@@ -58,6 +58,25 @@
     .replace('Pas de réponse du salon.', 'No answer from the room.'));
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
+  /* ---------- update ---------- */
+  // Never over a game: only outside a room. "Play now" leaves the install for when BOSSFALL quits.
+  let upd = null, updLater = false;
+  function showUpdate() {
+    const box = $('#update'), on = !!upd && !room && !updLater;
+    if (!on) { box.hidden = true; box.innerHTML = ''; return; }
+    if (box.hidden) {
+      box.innerHTML = `<h2>${tr('Mise à jour', 'Update')}</h2><div class="dim">${esc(upd.old)} → ${esc(upd.v)}</div><div class="bar"><i></i></div><div class="dim st"></div>
+        <button class="g" data-act="updlater">${tr('Jouer sans attendre', 'Play now')}</button>`;
+      box.hidden = false;
+      closeModal();
+    }
+    box.querySelector('.bar i').style.transform = `scaleX(${upd.p})`;
+    box.querySelector('.st').textContent = upd.ready ? tr('Installation : BOSSFALL se ferme, puis revient tout seul dans environ 30 s.', 'Installing: BOSSFALL closes, then comes back on its own in about 30 s.') : tr(`Téléchargement ${Math.round(upd.p * 100)} %`, `Downloading ${Math.round(upd.p * 100)}%`);
+    box.querySelector('button').hidden = !!upd.ready;
+    if (upd.ready) api.installUpdate();
+  }
+  api.onUpdate(u => { upd = u; if (settings.lang) showUpdate(); });
+
   /* ---------- home ---------- */
   function home(err) {
     Net.close();
@@ -79,6 +98,7 @@
       </div>
       <button class="g setup-btn" data-act="setup">${tr('Installer', 'Install')}</button>
       <button class="g lang-btn" data-act="lang" title="${tr('Passer en anglais', 'Switch to French')}">${tr('EN', 'FR')}</button>`;
+    showUpdate();
   }
 
   function readHome() {
@@ -226,6 +246,7 @@
   /* ---------- lobby ---------- */
   function render() {
     if (!room) return;
+    showUpdate();
     if (room.race) return renderRace();
     built = null;
     renderLobby();
@@ -649,6 +670,7 @@
       case 'create': return create();
       case 'join': return join();
       case 'opts': return opts();
+      case 'updlater': updLater = true; return showUpdate();
       case 'setup': return setupModal();
       case 'lang': settings.lang = settings.lang === 'en' ? 'fr' : 'en'; save(); return home();
       case 'setsteam': api.launch(el.dataset.id).catch(() => {}); return toast(tr('Steam va proposer l\'installation. Reviens ici ensuite.', 'Steam will offer to install it. Come back here afterwards.'), 5000);

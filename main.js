@@ -103,8 +103,9 @@ ipcMain.handle('save:apply', (_, appid, boss) => {
 const steamRoot = () => { try { return execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { encoding: 'utf8' }).match(/SteamPath\s+REG_SZ\s+(.+)/)[1].trim(); } catch { return null; } };
 const gameDir = appid => { const p = readJson('settings.json', {}).paths?.[appid]; return p ? path.dirname(p) : findInstallDir(appid, steamRoot()); };
 // AZERTY keyboards (French, Belgian, Luxembourg, Monaco): games get ZQSD instead of WASD.
-const azerty = (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
-const prepCtx = () => ({ noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty, docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
+let azertyMemo;
+const azerty = () => azertyMemo ??= (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
+const prepCtx = () => ({ noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
 ipcMain.handle('boss:prepare', (_, appid, boss) => {
   try {
     const { run, ...r } = prepareBoss(prepCtx(), appid, boss) || {};
@@ -125,6 +126,9 @@ ipcMain.handle('boss:result', (_, appid, boss) => {
   return r;
 });
 
+let updates = null;
+ipcMain.handle('update:install', () => updates?.install());
+
 app.setAppUserModelId('local.bossfall'); // same id as the installer (package.json build.appId): taskbar groups under the BOSSFALL icon
 app.whenReady().then(() => {
   const win = new BrowserWindow({
@@ -134,9 +138,15 @@ app.whenReady().then(() => {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }, // behind a fullscreen game the page still has to see the fight end
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  // after the page is up, so that looking for an update never delays the start
+  if (app.isPackaged) win.webContents.once('did-finish-load', () => {
+    updates = require('./src/update.js').startUpdates(require('electron-updater').autoUpdater, {
+      version: app.getVersion(),
+      send: u => { if (!win.isDestroyed()) win.webContents.send('update', u); },
+      readTries: () => readJson('update.json', {}), writeTries: t => writeJson('update.json', t),
+    });
+  });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  // GitHub releases (package.json build.publish): downloads in the background, installs when the app quits
-  if (app.isPackaged) require('electron-updater').autoUpdater.checkForUpdatesAndNotify().catch(e => console.error('update', e.message));
 });
 
 app.on('window-all-closed', () => app.quit());

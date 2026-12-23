@@ -6,6 +6,7 @@ BOSSFALL bundles the following third-party software, unchanged:
   Starts Elden Ring offline with the BOSSFALL DLL.
 - PeerJS (node_modules/peerjs) - https://github.com/peers/peerjs - MIT
   Peer-to-peer rooms.
+- Cinzel, Cormorant Garamond, Inter (src/fonts) - https://fonts.google.com - SIL Open Font License 1.1, see src/fonts/*-OFL.txt
 - Electron - https://www.electronjs.org - MIT
 
 Game names, boss names and cover art belong to their owners and are only used to show which games are in the list.
