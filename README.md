@@ -31,7 +31,7 @@ game, and BOSSFALL sees the win or the death by itself.
 > [!NOTE]
 > **Early version.** The app speaks English and French (it follows your Windows language, the **FR / EN** button
 > switches). Only the games [listed below](#supported-games) are offered for now: each needs its own small mod, so
-> new games are added one by one. Once installed, BOSSFALL updates itself from the GitHub releases.
+> new games are added one by one. Once installed, BOSSFALL [updates itself](#faq).
 
 ## Highlights
 
@@ -49,8 +49,11 @@ game, and BOSSFALL sees the win or the death by itself.
 <td><b>🔥 Hard and impossible bosses</b><br>Tag bosses by difficulty, race the hard ones only, and enjoy the summon when an impossible one comes up.</td>
 </tr>
 <tr>
-<td><b>📚 11 games, about 170 bosses</b><br>With a picture for each boss. Add your own games too.</td>
+<td><b>📚 12 games, over 180 bosses</b><br>With a picture for each boss. Add your own games too.</td>
 <td><b>🗂️ Knows your library</b><br>Reads your Steam library to tick the games you own and find where they are installed.</td>
+</tr>
+<tr>
+<td colspan="2"><b>🔄 Updates itself</b><br>New versions are downloaded, installed and started on their own, never in the middle of a race.</td>
 </tr>
 </table>
 
@@ -125,13 +128,27 @@ Being worked on: Elden Ring Nightreign.
 ## FAQ
 
 <details>
+<summary><b>How do updates work?</b></summary>
+
+<br>
+
+BOSSFALL looks for a new [release](https://github.com/eliasm4r/BOSSFALL/releases) at startup, then every 6 hours. It
+shows the download, closes, and comes back in the new version about 30 seconds later. During a race or in a room it
+waits until you are back on the home screen. **Play now** skips the wait: the update then installs when you close
+BOSSFALL. Your settings are kept.
+
+Version 0.1.0 has no update screen: it downloads in the background and installs when you close it.
+
+</details>
+
+<details>
 <summary><b>Will it touch my saves?</b></summary>
 
 <br>
 
 No. The mods play a separate copy (Elden Ring, Dark Souls and Sekiro redirect the game to a BOSSFALL save, Hollow Knight,
 Silksong and Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world, Monster Hunter reads your save but is kept from writing it). The only feature that
-replaces a save file is **Démarrer devant le boss** in a game's Boss window, which you set up yourself, and it copies
+replaces a save file is **Start in front of the boss** in a game's **Bosses** window, which you set up yourself, and it copies
 your current saves aside first.
 
 </details>
