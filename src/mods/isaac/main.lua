@@ -20,7 +20,6 @@ local BOSSES = {
   ["Mother"]       = { stage = "8c",  n = 14, hearts = 5 },
   -- Straight into the arena, past Dogma: the two commands of the game's own "macro beast".
   ["The Beast"]    = { stage = "13",  n = 18, hearts = 6, go = "x.itemdungeon.666", beast = true },
-  ["Ultra Greed"]  = { stage = "7",   n = 12, hearts = 4, greed = true },
 }
 
 -- Random character: every playable one.
@@ -105,10 +104,6 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
   local b = ok and req and BOSSES[req.boss]
   -- Only for a game launched from BOSSFALL: an old request (BOSSFALL closed, game relaunched later) is dropped.
   if not b or (req["until"] and os and os.time and os.time() > req["until"]) then mod:RemoveData(); return end
-  if b.greed and not Game():IsGreedMode() then
-    msg, msgUntil = "BOSSFALL : lance une partie en mode Greed pour Ultra Greed", Isaac.GetFrameCount() + 600
-    return
-  end
   mod:RemoveData()
   job, active, activeName = b, b, req.boss
   local rng = RNG(); rng:SetSeed(Random() + 1, 35)

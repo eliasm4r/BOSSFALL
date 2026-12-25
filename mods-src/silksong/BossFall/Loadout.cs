@@ -59,6 +59,8 @@ namespace BossFall
 			pd.hasNeedolin = s >= 1;
 			pd.hasSilkSpecial = true;
 			pd.isFirstGame = false; pd.bindCutscenePlayed = true; // on a new game the health and silk stay hidden until the opening scenes are seen
+			// The game's own rematch opening: the fight starts by itself, with no Needolin to play (Last Judge) and nothing to talk to (Widow, Trobbio).
+			pd.encounteredLastJudge = pd.encounteredSpinner = pd.encounteredTrobbio = true;
 			string style = Style(pd, boss);
 			Debug.Log($"[BOSSFALL] loadout {boss}: {style}, masks {masks}, needle +{pd.nailUpgrades}, silk {pd.silkMax}, brolly {pd.hasBrolly}, walljump {pd.hasWalljump}, clawline {pd.hasHarpoonDash}, double jump {pd.hasDoubleJump}");
 		}

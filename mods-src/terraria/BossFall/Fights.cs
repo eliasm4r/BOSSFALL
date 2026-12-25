@@ -25,7 +25,7 @@ namespace BossFall
 	public static class Fights
 	{
 		static void On(Player p, int type) => NPC.SpawnOnPlayer(p.whoAmI, type);
-		// Bosses whose vanilla spawn isn't "on the player" (Golem: altar, Duke: fishing bobber): placed next to them.
+		// Bosses whose vanilla spawn isn't "on the player" (Golem: altar, Duke: fishing bobber), or that flee when it lands too far (Skeletron, 2000 px): placed next to them.
 		static void Near(Player p, int type, int dx, int dy) => NPC.NewNPC(NPC.GetBossSpawnSource(p.whoAmI), (int)p.Center.X + dx, (int)p.Center.Y + dy, type);
 
 		// Names must match src/bosses.json (Terraria).
@@ -40,7 +40,7 @@ namespace BossFall
 			new Fight { Name = "Queen Bee", Stage = 1, Place = Place.Jungle,
 				Parts = new int[] { NPCID.QueenBee }, Spawn = p => On(p, NPCID.QueenBee), Downed = () => NPC.downedQueenBee },
 			new Fight { Name = "Skeletron", Stage = 2, Place = Place.Surface,
-				Parts = new int[] { NPCID.SkeletronHead, NPCID.SkeletronHand }, Spawn = p => On(p, NPCID.SkeletronHead), Downed = () => NPC.downedBoss3 },
+				Parts = new int[] { NPCID.SkeletronHead, NPCID.SkeletronHand }, Spawn = p => Near(p, NPCID.SkeletronHead, 700, -400), Downed = () => NPC.downedBoss3 },
 			new Fight { Name = "Wall of Flesh", Stage = 3, Place = Place.Underworld,
 				Parts = new int[] { NPCID.WallofFlesh, NPCID.WallofFleshEye }, Spawn = p => NPC.SpawnWOF(p.Center), Downed = () => Main.hardMode },
 			new Fight { Name = "The Twins", Stage = 4, Hardmode = true, Place = Place.Surface,

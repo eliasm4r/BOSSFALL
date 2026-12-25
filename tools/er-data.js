@@ -35,7 +35,6 @@ const B = {
   'Sir Gideon Ofnir, the All-Knowing': ['Sir Gideon Ofnir, the All-Knowing [Leyndell, Capital of Ash]', 11052951, 24],
   // The Ashen Capital fight (Godfrey, then Hoarah Loux), not the golden shade of the Royal Capital.
   'Godfrey, First Elden Lord': ['Hoarah Loux, Warrior [Leyndell, Capital of Ash]', 11052950, 24],
-  // In the arena itself: Radagon shows up once the player is within 20 m of him (27 m from there).
   'Radagon of the Golden Order': ['Elden Beast [Leyndell, Capital of Ash]', 19002950, 25],
   'Elden Beast': ['Elden Beast [Leyndell, Capital of Ash]', 19002950, 25],
   'Malenia, Blade of Miquella': ['Malenia, Blade of Miquella [Miquella\'s Haligtree]', 15002950, 25],
@@ -57,6 +56,9 @@ const DOOR = {
   "Godfrey, First Elden Lord": ["0b050000", 3.93, 65.28, -372.11],
   "Malenia, Blade of Miquella": ["0f000000", 46.12, 54.95, 520.87],
   "Rellana, Twin Moon Knight": ["3d302c00", -58.31, 427.32, 13.53],
+  // Radagon only shows up within 20 m and the grace is 25 m away: the game's own starting point (zone 19002810).
+  "Radagon of the Golden Order": ["13000000", 182.43, 102.6, -618.7],
+  "Elden Beast": ["13000000", 182.43, 102.6, -618.7],
 };
 const bosses = {};
 for (const [name, [key, warp, lvl]] of Object.entries(B)) {
