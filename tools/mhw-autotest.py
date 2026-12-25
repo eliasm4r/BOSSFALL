@@ -1,7 +1,8 @@
-# Self-test of the Monster Hunter: World mod: python tools/mhw-autotest.py ["Boss:class 0-13" ...]   (needs Pillow; about 80 s per boss)
+# Self-test of the Monster Hunter: World mod: python tools/mhw-autotest.py ["Boss:class 0-13[:lose]" ...]   (needs Pillow; about 80 s per boss)
 # The game runs on a hidden Windows desktop (never on screen, never focused), muted by the mod before its first sound.
-# A fake pad goes from the title screen to the village and opens the equipment screen; the pictures, taken by the mod
-# itself, go to tools/mhw-shots/. The player's save must come out unchanged: checked at the end.
+# The mod goes on its own from the title screen to the monster; a picture, taken by the mod itself, goes to tools/mhw-shots/.
+# The quest is then ended by the game's own function (won, or lost), and result.json must say so.
+# The player's save must come out unchanged: checked at the end.
 import ctypes as C, ctypes.wintypes as W, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time, winreg
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -11,7 +12,7 @@ GAME = next(p for p in (l.replace('\\\\', '/') + '/steamapps/common/Monster Hunt
 DIR, INI = GAME + '/BossFall', GAME + '/graphics_option.ini'
 SAVES = glob.glob(STEAM + '/userdata/*/582010/remote/SAVEDATA1000')
 OUT = ROOT + '/tools/mhw-shots'
-PAD = dict(UP=1, DOWN=2, RIGHT=8, START=0x10, A=0x1000, B=0x2000)
+WIN, LOSE = '141b6f540', '141b705b0' # the game's functions (15.23): quest completed, quest failed
 
 class SI(C.Structure): _fields_ = [('cb', W.DWORD), ('r', W.LPWSTR), ('desk', W.LPWSTR), ('rest', C.c_byte * 80)]
 class PI(C.Structure): _fields_ = [('p', W.HANDLE), ('t', W.HANDLE), ('pid', W.DWORD), ('tid', W.DWORD)]
@@ -26,9 +27,6 @@ def start():
 def log():
     try: return open(DIR + '/bossfall.log', encoding='utf-8', errors='replace').read()
     except OSError: return ''
-def pad(*buttons, wait=1.0):
-    for b in buttons:
-        open(DIR + '/pad.txt', 'w').write('%x' % PAD[b]); time.sleep(.15); open(DIR + '/pad.txt', 'w').write('0'); time.sleep(wait)
 def shot(file):
     if os.path.exists(DIR + '/shot.ok'): os.remove(DIR + '/shot.ok')
     open(DIR + '/shot.txt', 'w').close()
@@ -39,20 +37,29 @@ def shot(file):
     b = open(DIR + '/shot.raw', 'rb').read(); w, h, f = struct.unpack('3i', b[:12])
     Image.frombuffer('RGB', (w, h), b[12:], 'raw', 'BGRX' if f in (87, 88, 91) else 'RGBX', 0, 1).save(file)
 
+def wait(pattern, seconds):
+    end = time.time() + seconds
+    while time.time() < end and not re.search(pattern, log()): time.sleep(.3)
+    return re.search(pattern, log())
+
 def run(arg):
-    boss, cls = (arg.split(':') + ['0'])[:2]
-    drawn = json.loads(subprocess.run(['node', '-e', "console.log(JSON.stringify(require('./src/prep.js').mhwLoadout(process.argv[1], +process.argv[2])))", boss, cls], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout)
-    for f in ('bossfall.log', 'pad.txt'):
+    boss, cls, end = (arg.split(':') + ['0', 'win'])[:3] if arg.count(':') != 1 else arg.split(':') + ['win']
+    drawn = json.loads(subprocess.run(['node', '-e', "const p=require('./src/prep.js');console.log(JSON.stringify({...p.mhwLoadout(process.argv[1], +process.argv[2]),quest:p.MHW_QUESTS[process.argv[1]]}))", boss, cls], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout)
+    for f in ('bossfall.log', 'result.json'):
         if os.path.exists(DIR + '/' + f): os.remove(DIR + '/' + f)
-    open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {' '.join(map(str, drawn['set']))}\nnoachievements\nautotest look\n")
-    pid = start()
+    line = lambda k: ' '.join(map(str, drawn[k]))
+    open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {line('set')}\nquest {line('quest')}\nnoachievements\nautotest look\n")
+    t, pid = time.time(), start()
     try:
-        end = time.time() + 110
-        while time.time() < end and not re.search(r'stage [1-9]', log()): pad('A', wait=.4) if 'pad read' in log() else time.sleep(.5)
-        time.sleep(9)
-        pad('B', 'A', 'B', 'B', wait=.8); pad('START', wait=1.5); pad('UP', wait=.6); shot(f'{OUT}/{boss}_{cls}_state.png'); pad('A', wait=2); shot(f'{OUT}/{boss}_{cls}_gear.png')
-        l = log()
-        s = drawn['show']; print(arg, '->', 'GEAR WORN' if re.search(r'stage [1-9]\d*, gear worn: 1', l) else 'GEAR NOT WORN', '|', s['weapon'], [p['name'] for p in s['armor']], [j['name'] for j in s['jewels']], '| save writes ignored:', l.count('save write ignored'), '| achievements blocked:', 'achievements blocked' in l, flush=True)
+        there = wait(r'in front of monster (\d+): (\d+) away, health (\d+), stage (\d+), quests at (\w+)', 150)
+        took = round(time.time() - t)
+        if there and not time.sleep(float(os.environ.get('HOLD', 0))):
+            time.sleep(1.5); shot(f'{OUT}/{boss}_fight.png')
+            open(DIR + '/call.txt', 'w').write(f"{LOSE if end == 'lose' else WIN} {there[5]} 0 0 0"); wait('result: ', 10)
+        try: result = json.load(open(DIR + '/result.json', encoding='utf-8'))
+        except OSError: result = None
+        l = log(); good = there and result == {'lost' if end == 'lose' else 'done': boss} and there[3] == '200' and re.search(r'stage [1-9]\d*, gear worn: 1', l)
+        print('OK  ' if good else 'FAIL', arg, f'| {took} s |', there[0] if there else l.strip().split('\n')[-1], '|', drawn['show']['weapon']['name'], '| result', result, flush=True)
     finally: subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True); time.sleep(3)
 
 if 'MonsterHunterWorld.exe' in subprocess.run(['tasklist'], capture_output=True, text=True, errors='replace').stdout: sys.exit('Monster Hunter is already running')
@@ -64,7 +71,7 @@ sys.stdout.reconfigure(encoding='utf-8'); os.makedirs(OUT, exist_ok=True); os.ma
 shutil.copyfile(ROOT + '/mods-src/mhw/BossFall/dinput8.dll', dll)
 try:
     p = open(GAME + '/graphics_option_preset.ini').read().split('[GraphicsOption_0]')[1].split('[GraphicsOption_1]')[0]
-    for boss in sys.argv[1:] or ['Teostra:0', 'Fatalis:10']:
+    for boss in sys.argv[1:] or ['Diablos:0', 'Teostra:11', 'Fatalis:10:lose']:
         open(INI, 'w').write('[GraphicsOption]' + p.replace('ScreenMode=Borderless', 'ScreenMode=Windowed').replace('1920x1080', '1280x720').replace('FrameRate=60', 'FrameRate=30'))
         run(boss)
 finally: # the player's video settings and sound come back

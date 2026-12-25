@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   bossResult: (appid, boss) => ipcRenderer.invoke('boss:result', appid, boss),
   setupStatus: () => ipcRenderer.invoke('setup:status'),
   setupInstall: () => ipcRenderer.invoke('setup:install'),
+  setupCheck: wanted => ipcRenderer.invoke('setup:check', wanted),
   onUpdate: f => ipcRenderer.on('update', (_, u) => f(u)),
   installUpdate: () => ipcRenderer.invoke('update:install'),
 });

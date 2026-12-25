@@ -23,6 +23,11 @@ const VALID_S = 15 * 60;
 const request = (boss, ctx) => JSON.stringify({ boss, until: Math.floor(Date.now() / 1000) + VALID_S, ...(ctx.noAchievements && { noAchievements: 1 }) });
 const noAch = ctx => ctx.noAchievements ? 'noachievements\n' : ''; // same, for the native mods
 
+// Does Steam say this DLC is installed? null when its file about the game cannot be read (game outside Steam's folders).
+function hasDlc(dir, appid, dlc) {
+  try { return fs.readFileSync(path.join(dir, '..', '..', `appmanifest_${appid}.acf`), 'utf8').includes(`"${dlc}"`); } catch { return null; }
+}
+
 // Reads {"done": boss} / {"lost": boss} from a file the mod wrote, and consumes it.
 function readResult(file, boss) {
   try {
@@ -47,7 +52,7 @@ const isaac = {
     return [
       { label: tr('Jeu trouvé', 'Game found'), ok: !!d },
       { label: 'Mod BOSSFALL', ok: !!d && fs.existsSync(path.join(d, 'mods', 'bossfall', 'main.lua')), auto: true },
-      { label: tr('REPENTOGON (persos tainted)', 'REPENTOGON (tainted characters)'), ok: !!d && fs.existsSync(path.join(d, 'Repentogon')), url: 'https://repentogon.com/' },
+      { label: tr('REPENTOGON (persos tainted)', 'REPENTOGON (tainted characters)'), ok: !!d && fs.existsSync(path.join(d, 'Repentogon')), optional: true, url: 'https://repentogon.com/' },
     ];
   },
   install(ctx) {
@@ -400,8 +405,17 @@ const sekiro = {
 
 // MH World: the player picks a weapon class; weapon, armor and decorations are drawn for the boss (rank and rarity by how
 // late the fight comes, no piece weak to its element, first jewel against its element/ailment). 3 sets are drawn, the player keeps
-// one and the mod makes the hunter wear it (nothing reports the fight). Without the mod it is equipped by hand.
+// one; the mod makes the hunter wear it, fills the pouch, starts the quest in front of the monster and reports how it ended.
+// Without the mod it is equipped by hand.
 const MHW = require('./mhw.json');
+// [quest, monster, quest the monster comes from]. Most monsters are fought in an arena they cannot leave: 634, 735 and 737 are
+// arena quests of the game; 737 also takes the monster and difficulty of another quest (the game has a starting place there for each). The others need their own place.
+const MHW_QUESTS = {
+  Anjanath: [634, 0, 0], Rathalos: [735, 1, 0], Diablos: [737, 12, 0], Bazelgeuse: [737, 39, 794], Nergigante: [737, 25, 891],
+  Teostra: [737, 18, 802], 'Kushala Daora': [737, 16, 801], 'Vaal Hazak': [737, 36, 881], "Xeno'jiiva": [991, 26, 0],
+  Velkhana: [737, 79, 1501], Namielle: [737, 80, 1572], Rajang: [737, 91, 51601], 'Shara Ishvalda': [1641, 81, 0],
+  'Raging Brachydios': [737, 96, 51622], "Safi'jiiva": [991, 97, 51605], Alatreon: [51611, 87, 0], Fatalis: [51612, 101, 0],
+};
 const MHW_PARTS = { head: ['Tête', 'Head'], chest: ['Torse', 'Chest'], gloves: ['Bras', 'Arms'], waist: ['Taille', 'Waist'], legs: ['Jambes', 'Legs'] };
 // Jewel skills that only help some weapon classes (numbers: MHW.classes), or none we give.
 const MELEE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], RANGED = [11, 12, 13], ONLY_FOR = {
@@ -416,10 +430,12 @@ const suits = (j, w) => {
   if (el) return w.el === el;
   return j.skill === 'Non-elemental Boost' ? !w.el : !ONLY_FOR[j.skill] || ONLY_FOR[j.skill].includes(w.cls);
 };
-// The weapons that may be drawn: the boss's rarity, nothing it shrugs off, and neither the strongest nor the weakest quarter.
+// Gear up to just above the boss: from the rarity below its own to the next one, never past the end of a rank (8 high, 12 master).
+const mhwRarity = (b, r) => r >= b.cap - 1 && r <= (b.cap % 4 ? b.cap + 1 : b.cap);
+// The weapons that may be drawn: nothing the boss shrugs off, neither the weaker third nor the strongest sixth.
 function mhwWeapons(boss, cls) {
-  const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && w.rarity >= b.cap - 1 && w.rarity <= b.cap).sort((x, y) => x.power - y.power);
-  const q = Math.floor(all.length / 4), fair = all.slice(q, all.length - q);
+  const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && mhwRarity(b, w.rarity)).sort((x, y) => x.power - y.power);
+  const fair = all.slice(Math.floor(all.length / 3), all.length - Math.floor(all.length / 6));
   return fair.filter(w => !w.el || b.weak.includes(w.el));
 }
 // { show: what the player sees, set: weapon class + id, 5 armor ids, 3 jewel ids for the weapon and each piece }
@@ -427,7 +443,7 @@ function mhwLoadout(boss, cls, rand = Math.random) {
   const b = MHW.bosses[boss];
   if (!b || !MHW.classes[cls]) return null;
   const pick = a => a[Math.floor(rand() * a.length)];
-  const armor = Object.keys(MHW_PARTS).map(type => pick(MHW.pieces.filter(p => p.type === type && p.rarity >= b.cap - 1 && p.rarity <= b.cap && b.elements.every(e => p.res[e] >= 0))));
+  const armor = Object.keys(MHW_PARTS).map(type => pick(MHW.pieces.filter(p => p.type === type && mhwRarity(b, p.rarity) && b.elements.every(e => p.res[e] >= 0))));
   const weapon = pick(mhwWeapons(boss, cls));
   const slots = [weapon, ...armor].flatMap((p, k) => p.slots.map((size, j) => ({ size, at: 3 * k + j }))).sort((x, y) => y.size - x.size);
   const fits = (j, size) => j.slot <= size && j.rarity <= b.cap && suits(j, weapon);
@@ -447,7 +463,7 @@ function mhwLoadout(boss, cls, rand = Math.random) {
     } };
 }
 const mhw = {
-  name: 'Monster Hunter: World',
+  name: 'Monster Hunter: World', exe: 'MonsterHunterWorld.exe',
   dir(ctx) {
     const d = ctx.gameDir('582010');
     return d && fs.existsSync(path.join(d, 'MonsterHunterWorld.exe')) ? d : null;
@@ -458,6 +474,7 @@ const mhw = {
     return [
       { label: tr('Jeu trouvé', 'Game found'), ok: !!d },
       { label: 'Mod BOSSFALL (dinput8.dll)', ok: !!d && fs.existsSync(path.join(d, 'dinput8.dll')) && this.ours(d), auto: true },
+      { label: tr('Extension Iceborne', 'Iceborne expansion'), ok: !!d && hasDlc(d, '582010', '960781') !== false }, // half of the monsters come with it
     ];
   },
   install(ctx) {
@@ -470,8 +487,8 @@ const mhw = {
     if (!MHW.bosses[boss]) return null;
     const d = this.dir(ctx);
     const inGame = !!d && this.ours(d);
-    if (inGame) { this.install(ctx); fs.rmSync(path.join(d, 'BossFall', 'request.txt'), { force: true }); }
-    return { classes: MHW.classes.map(c => ({ name: tr(c.fr, c.en), img: MHW.wiki + c.img })), manual: true, inGame };
+    if (inGame) { this.install(ctx); for (const f of ['request.txt', 'result.json']) fs.rmSync(path.join(d, 'BossFall', f), { force: true }); }
+    return { classes: MHW.classes.map(c => ({ name: tr(c.fr, c.en), img: MHW.wiki + c.img })), manual: !inGame, inGame };
   },
   // The player chose a weapon class: 3 sets with 3 different weapons (when the class has that many).
   draw(boss, cls) {
@@ -482,14 +499,84 @@ const mhw = {
   },
   // The player kept set i: the hunter will wear it.
   pick(ctx, boss, i) {
-    fs.writeFileSync(path.join(this.dir(ctx), 'BossFall', 'request.txt'), `until ${Math.floor(Date.now() / 1000) + VALID_S}\nboss ${boss}\nset ${this.sets[i].join(' ')}\n${noAch(ctx)}`);
+    fs.writeFileSync(path.join(this.dir(ctx), 'BossFall', 'request.txt'), `until ${Math.floor(Date.now() / 1000) + VALID_S}\nboss ${boss}\nset ${this.sets[i].join(' ')}\nquest ${MHW_QUESTS[boss].join(' ')}\n${noAch(ctx)}`);
   },
-  result: () => null,
+  result(ctx, boss) { const d = this.dir(ctx); return d && readResult(path.join(d, 'BossFall', 'result.json'), boss); },
 };
 
-const ALL = { 582010: mhw, 814380: sekiro, 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
+// Nightreign: the player picks a Nightfarer; the mod warps them to the arena of day 3 (level 15, seven flasks) with rare and
+// legendary weapons of their kind, two talismans and two consumables. Started by our launcher: nothing goes next to the game's exe.
+const NR = require('./nightreign.json');
+function nrRequest(boss, hero, rand = Math.random, autotest = null) {
+  const night = NR.bosses.indexOf(boss), h = NR.heroes[hero];
+  if (night < 0 || !h) return null;
+  const draw = a => a.splice(Math.floor(rand() * a.length), 1)[0];
+  const left = Object.fromEntries(Object.entries(NR.weapons).map(([k, v]) => [k, [...v]])); // no weapon twice
+  const talismans = [...NR.talismans], items = [...NR.items];
+  const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `night ${night}`, `hero ${hero + 1}`, 'flasks 7',
+    ...Object.entries(h.hands).map(([slot, kinds]) => `weapon ${slot} ${draw(left[draw(kinds.filter(k => left[k].length))])}`),
+    ...[1, 2].map(() => `talisman ${draw(talismans)}`), ...[1, 2].map(() => `item ${draw(items)} 1`)];
+  if (autotest) lines.push(`autotest ${autotest}`);
+  return lines.join('\n') + '\n';
+}
+const nightreign = {
+  name: 'Elden Ring Nightreign', exe: 'nightreign.exe',
+  game(ctx) {
+    const d = ctx.gameDir('2622380');
+    const exe = d && [path.join(d, 'Game', 'nightreign.exe'), path.join(d, 'nightreign.exe')].find(f => fs.existsSync(f));
+    if (!exe) throw new Error(tr('Dossier de Nightreign introuvable : choisis nightreign.exe via le bouton « Boss » du jeu.', 'Nightreign folder not found: pick nightreign.exe with the game\'s “Bosses” button.'));
+    return exe;
+  },
+  folder: ctx => path.join(path.dirname(nightreign.game(ctx)), 'BossFall'),
+  status(ctx) {
+    let f = null;
+    try { f = this.folder(ctx); } catch {}
+    return [
+      { label: tr('Jeu trouvé', 'Game found'), ok: !!f },
+      { label: 'Mod BOSSFALL', ok: !!f && ['BossFall.dll', 'BossFallLauncher.exe'].every(x => fs.existsSync(path.join(f, x))), auto: true },
+    ];
+  },
+  install(ctx) { copyTree(path.join(ctx.modsSrc, 'nightreign'), this.folder(ctx)); },
+  // The mod only knows one build of the game (link date in the exe's header).
+  known(exe) {
+    const b = Buffer.alloc(4096), f = fs.openSync(exe, 'r');
+    try { fs.readSync(f, b, 0, 4096, 0); } finally { fs.closeSync(f); }
+    const pe = b.readUInt32LE(0x3c);
+    return pe < 4084 && b.readUInt32LE(pe + 8) === NR.stamp;
+  },
+  prepare(ctx, boss) {
+    if (!NR.bosses.includes(boss)) return null;
+    const exe = this.game(ctx);
+    if (!this.known(exe)) throw new Error(tr('BOSSFALL ne connaît que Nightreign 1.3.3, et ton jeu a une autre version.', 'BOSSFALL only knows Nightreign 1.3.3, and your game is another version.'));
+    // The last two Nightfarers come with The Forsaken Hollows: shown when Steam says it is installed.
+    const dlc = hasDlc(path.join(path.dirname(exe), '..'), '2622380', NR.dlc);
+    return { hero: true, classes: NR.heroes.slice(0, dlc ? 10 : 8).map(h => ({ name: tr(h.fr, h.en), img: h.img })) };
+  },
+  pick(ctx, boss, hero, autotest) {
+    const req = nrRequest(boss, hero, Math.random, autotest);
+    if (!req) throw new Error(tr('personnage inconnu', 'unknown Nightfarer'));
+    let copies = 0;
+    const root = path.join(ctx.appData, 'Nightreign');
+    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      const sl2 = path.join(root, id, 'NR0000.sl2');
+      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'NR0000.bf2')); copies++; }
+    }
+    if (!copies) throw new Error(tr('Aucune sauvegarde de Nightreign : lance le jeu une fois et joue jusqu\'à la Table ronde, BOSSFALL en fera une copie à chaque combat.', 'No Nightreign save: start the game once and play up to the Roundtable Hold, BOSSFALL will copy it for every fight.'));
+    this.install(ctx);
+    const f = this.folder(ctx);
+    fs.rmSync(path.join(f, 'result.json'), { force: true });
+    fs.writeFileSync(path.join(f, 'request.txt'), req + noAch(ctx));
+    return {
+      msg: tr(`Nightreign se lance hors ligne (sans anti-triche). Ne touche à rien : le jeu passe l'écran titre tout seul, puis te met dans l'arène de ${boss}, niveau 15, avec des armes de ton personnage. Avance vers lui pour commencer. Ta vraie sauvegarde n'est pas touchée.`, `Nightreign is starting offline (no anti-cheat). Hands off: the game goes through the title screen on its own, then puts you in the arena of ${boss}, level 15, with weapons that suit your Nightfarer. Walk up to it to begin. Your real save is not touched.`),
+      run: { file: path.join(f, 'BossFallLauncher.exe'), args: [this.game(ctx)] },
+    };
+  },
+  result(ctx, boss) { try { return readResult(path.join(this.folder(ctx), 'result.json'), boss); } catch { return null; } },
+};
+
+const ALL = { 2622380: nightreign, 582010: mhw, 814380: sekiro, 570940: darksouls, 1245620: eldenring, 250900: isaac, 105600: terraria, 268910: cuphead, 1030300: silksong, 367520: hollowknight, 311690: gungeon };
 // A game whose mod isn't built/shipped yet launches normally (mods-src/* builds them into src/mods/*).
-const SHIPPED = { 582010: ['mhw', 'dinput8.dll'], 814380: ['sekiro', 'dinput8.dll'], 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
+const SHIPPED = { 2622380: ['nightreign', 'BossFall.dll'], 582010: ['mhw', 'dinput8.dll'], 814380: ['sekiro', 'dinput8.dll'], 570940: ['darksouls', 'dinput8.dll'], 1245620: ['eldenring', 'BossFall.dll'], 105600: ['terraria', 'BossFall.tmod'], 268910: ['cuphead', 'BossFall.dll'], 1030300: ['silksong', 'BossFall.dll'], 367520: ['hollowknight', 'BossFall.dll'], 311690: ['gungeon', 'BossFall.dll'] };
 const shipped = (ctx, appid) => !SHIPPED[appid] || fs.existsSync(path.join(ctx.modsSrc, ...SHIPPED[appid]));
 const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shipped(ctx, id)));
 
@@ -511,4 +598,21 @@ function setupInstall(ctx) {
   return errors;
 }
 
-module.exports = { darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, mhwWeapons, prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };
+// Before a race: what this PC still lacks to play these games. Missing mods are put in first, as at launch.
+// wanted: [{ appid, name }]; a Steam game without a mod only has to be installed.
+function setupCheck(ctx, wanted) {
+  const missing = [];
+  for (const { appid, name } of wanted) {
+    const g = games(ctx)[appid];
+    let items = [{ label: tr('Jeu trouvé', 'Game found'), ok: !!g || !!ctx.gameDir(appid) }], error;
+    if (g) {
+      items = g.status(ctx);
+      if (items[0].ok && items.some(i => i.auto && !i.ok)) { try { g.install(ctx); } catch (e) { error = e.message; } items = g.status(ctx); }
+    }
+    const no = items.filter(i => !i.ok && !i.optional);
+    if (no.length) missing.push({ appid, name, what: error || (no[0] === items[0] && !no[0].steam ? tr('jeu non trouvé', 'game not found') : no.map(i => i.label).join(', ')) });
+  }
+  return missing;
+}
+
+module.exports = { setupCheck, darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, mhwWeapons, mhwRarity, MHW_QUESTS, nightreign, nrRequest, prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };

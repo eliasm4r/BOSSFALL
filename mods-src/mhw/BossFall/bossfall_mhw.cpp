@@ -2,16 +2,20 @@
 // It forwards DirectInput8Create to the system dinput8.dll and does NOTHING else unless the app left a
 // valid request.txt in <game>\BossFall:
 //   until <unix seconds> / boss <name> / set <weapon class> <weapon id> <head> <chest> <arms> <waist> <legs> <18 decoration ids, 3 for the weapon and each piece, -1 = none> /
-//   noachievements / autotest look
+//   quest <quest id> <monster id> <quest it comes from, 0 = same> / noachievements / autotest look
 // With a request: the game reads the player's save but NOTHING is written to it for the whole session (Steam's storage
 // functions are replaced) and no online session can be joined; and as soon as the save is read, before a hunter is
 // chosen, every hunter of the save wears the drawn weapon and armor (added to the equipment box, and kept as the loadout "BOSSFALL").
-// Game facts (addresses, offsets) as documented by SharpPluginLoader (MIT).
+// It also wears a health charm, gets a full item pouch and has eaten. With a quest: the title screen is passed on its own, the hunter leaves
+// on the quest from the village, is put in front of the monster, and the end of the quest is written in result.json
+// ({ "done": boss } or { "lost": boss }).
+// Game facts (addresses, offsets) as documented by SharpPluginLoader (MIT), or read in the running game.
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
 #include <d3d11.h>
 #include "../../shared/no_achievements.h"
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -51,7 +55,7 @@ template <class T> static T Rd(const void* p, size_t off = 0) { return p ? *(T*)
 
 // ---------- request ----------
 struct Set { int cls, item[6], deco[18]; }; // item: weapon, then head to legs
-struct Request { long long until = 0; std::string boss, autotest; bool noAch = false; bool gear = false; Set set; };
+struct Request { long long until = 0; int quest = 0, monster = 0, from = 0; std::string boss, autotest; bool noAch = false; bool gear = false; Set set; };
 static Request g_req;
 static bool ReadRequest() {
 	std::ifstream in(g_dir + "\\request.txt");
@@ -60,6 +64,7 @@ static bool ReadRequest() {
 		std::istringstream s(line); std::string k; s >> k;
 		if (k == "until") s >> g_req.until;
 		else if (k == "boss") { std::getline(s, g_req.boss); g_req.boss.erase(0, g_req.boss.find_first_not_of(' ')); }
+		else if (k == "quest") s >> g_req.quest >> g_req.monster >> g_req.from;
 		else if (k == "noachievements") g_req.noAch = true;
 		else if (k == "autotest") s >> g_req.autotest;
 		else if (k == "set") { g_req.gear = bool(s >> g_req.set.cls); for (int& a : g_req.set.item) g_req.gear = g_req.gear && s >> a; for (int& d : g_req.set.deco) g_req.gear = g_req.gear && s >> d; }
@@ -105,21 +110,28 @@ static bool ProtectSave() {
 	return true;
 }
 
-// ---------- self-test: a fake pad, no sound; the test runs the game on a hidden desktop ----------
-static bool g_padAsked;
+// ---------- the pad: the mod presses A for the player from the title screen to the monster ----------
+// Pad 0 is the player's own when there is one, else an idle one that stays plugged (unplugging it would pause the game).
+static volatile bool g_pressA; static volatile short g_stick; // A: next; right stick, left or right: turns the camera
 static DWORD WINAPI FakePad(DWORD user, void* st) {
+	static auto real = (DWORD(WINAPI*)(DWORD, void*))GetProcAddress(LoadLibraryA("xinput1_4.dll"), "XInputGetState");
+	bool test = !g_req.autotest.empty(), own = !test && real && real(user, st) == ERROR_SUCCESS;
+	if (own && user != 0) return ERROR_SUCCESS;
 	if (user != 0) return ERROR_DEVICE_NOT_CONNECTED;
-	if (!g_padAsked) { g_padAsked = true; Log("pad read"); }
-	static DWORD packet, last; static int held; memset(st, 0, 16); *(DWORD*)st = ++packet;
-	if (GetTickCount() - last > 50) { last = GetTickCount(); held = 0; std::ifstream in(g_dir + "\\pad.txt"); in >> std::hex >> held; } // buttons held by the test
-	*(WORD*)((uint8_t*)st + 4) = (WORD)held;
+	static DWORD packet, last; static int held; if (!own) memset(st, 0, 16);
+	if (test && GetTickCount() - last > 50) { last = GetTickCount(); held = 0; std::ifstream in(g_dir + "\\pad.txt"); in >> std::hex >> held; } // buttons held by the test
+	*(WORD*)((uint8_t*)st + 4) |= (WORD)(held | (g_pressA && GetTickCount() % 550 < 150 ? 0x1000 : 0)); if (g_stick) ((short*)st)[6] = g_stick;
+	*(DWORD*)st = ++packet;
 	return ERROR_SUCCESS;
 }
-static DWORD WINAPI FakeCaps(DWORD user, DWORD, void* caps) { // without it the game never asks for the buttons
+static DWORD WINAPI FakeCaps(DWORD user, DWORD flags, void* caps) { // without it the game never asks for the buttons
+	static auto real = (DWORD(WINAPI*)(DWORD, DWORD, void*))GetProcAddress(LoadLibraryA("xinput1_4.dll"), "XInputGetCapabilities");
+	if (g_req.autotest.empty() && real && real(user, flags, caps) == ERROR_SUCCESS) return ERROR_SUCCESS;
 	if (user != 0) return ERROR_DEVICE_NOT_CONNECTED;
 	memset(caps, 0, 20); ((uint8_t*)caps)[0] = ((uint8_t*)caps)[1] = 1; *(WORD*)((uint8_t*)caps + 4) = 0xF3FF;
 	return ERROR_SUCCESS;
 }
+// ---------- self-test: no sound, always active; the test runs the game on a hidden desktop ----------
 static HWND WINAPI FakeActive() {
 	static HWND own;
 	if (!own) own = FindWindowA("MT FRAMEWORK", nullptr);
@@ -152,6 +164,10 @@ static bool Replace(const char* dll, const char* name, void* to) {
 	memcpy(fn, jump, 12); VirtualProtect(fn, 12, old, &old);
 	return true;
 }
+
+// The test never holds or moves the player's mouse.
+static BOOL WINAPI NoClip(const RECT*) { return TRUE; }
+static BOOL WINAPI NoMove(int, int) { return TRUE; }
 
 // Pictures for the test (a hidden desktop cannot be captured): when shot.txt appears, the next frame goes to shot.bmp.
 typedef HRESULT(WINAPI* PresentFn)(IDXGISwapChain*, UINT, UINT);
@@ -195,6 +211,33 @@ static void HookPresent() { // the function table is shared by every swap chain:
 	sc->Release(); dev->Release(); DestroyWindow(w);
 }
 
+// ---------- the game's own thread ----------
+// The one place of the game's code with these bytes (null if none or several).
+static uint8_t* Scan(const char* pat) {
+	std::vector<int> p; std::istringstream in(pat);
+	for (std::string t; in >> t; ) p.push_back(t[0] == '?' ? -1 : (int)strtol(t.c_str(), nullptr, 16));
+	auto base = (uint8_t*)GetModuleHandleA(nullptr); auto text = IMAGE_FIRST_SECTION((IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew));
+	uint8_t *lo = base + text->VirtualAddress, *hi = lo + text->Misc.VirtualSize - p.size(), *hit = nullptr;
+	for (uint8_t* a = lo; (a = (uint8_t*)memchr(a, p[0], hi - a)); a++) {
+		size_t i = 1; while (i < p.size() && (p[i] < 0 || a[i] == p[i])) i++;
+		if (i == p.size()) { if (hit) return nullptr; hit = a; }
+	}
+	return hit;
+}
+static void Frame();
+// The game's main update calls Frame() first: "mov rcx, [rbx+0AF888h]; mov rax, [rcx]; call [rax+48h]" becomes a call to a copy that does both.
+static volatile bool g_ready; // the save is protected: the quest may start
+static bool HookFrame() {
+	auto at = Scan("48 8B 8B 88 F8 0A 00 48 8B 01 FF 50 48"); DWORD old;
+	auto stub = (uint8_t*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+	if (!at || !stub || !VirtualProtect(at, 13, PAGE_EXECUTE_READWRITE, &old)) return false;
+	uint8_t code[] = { 0x48, 0x83, 0xEC, 0x28, 0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xD0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x48, 0x83, 0xC4, 0x28, 0xC3 }; // sub rsp; call Frame; the 3 instructions; add rsp; ret
+	void* fn = (void*)Frame; memcpy(code + 6, &fn, 8); memcpy(code + 16, at, 13); memcpy(stub, code, sizeof code);
+	uint8_t call[13] = { 0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xD0, 0x90 }; memcpy(call + 2, &stub, 8); memcpy(at, call, 13);
+	VirtualProtect(at, 13, old, &old);
+	return true;
+}
+
 // ---------- game ----------
 static uint8_t* const pUserData = (uint8_t*)0x145013950; // sUserData*: current slot at 0xA0, slots at 0xA8
 static uint8_t* const pArea = (uint8_t*)0x1451C42B8;     // sMhArea*: stage at 0xD328
@@ -210,13 +253,13 @@ static bool Wears(uint8_t* h) {
 static bool GiveGear(uint8_t* h) {
 	int weapon = Int(h, 0xA8);
 	if (weapon < 0 || weapon >= 2500 || Int(Equip(h, weapon), 0x18) != 1) return false; // no hunter there
-	int at[7], n = 0, insect = -1; // free places of the box (type -1), the player's own kinsect (type 4)
+	int at[8], n = 0, insect = -1; // free places of the box (type -1), the player's own kinsect (type 4)
 	for (int i = 1; i < 2500; i++) {
 		if (Int(Equip(h, i), 0x8) != i) continue;
-		if (n < 7 && Int(Equip(h, i), 0x18) == -1) at[n++] = i;
+		if (n < 8 && Int(Equip(h, i), 0x18) == -1) at[n++] = i;
 		if (insect < 0 && Int(Equip(h, i), 0x18) == 4) insect = i;
 	}
-	if (n < 7) return false;
+	if (n < 8) return false;
 	if (g_req.set.cls == 10 && insect < 0) { insect = at[6]; auto e = Equip(h, insect); Int(e, 0x18) = 4; Int(e, 0x20) = 0; Int(e, 0x24) = 192; } // none yet: the first one of the game
 	for (int k = 0; k < 6; k++) {
 		auto e = Equip(h, at[k]);
@@ -225,6 +268,9 @@ static bool GiveGear(uint8_t* h) {
 		for (int j = 0; j < 3; j++) Int(e, 0x30 + 4 * j) = g_req.set.deco[3 * k + j];
 		Int(h, 0xA8 + 4 * k) = at[k]; // worn
 	}
+	auto charm = Equip(h, at[7]); // Health Charm III: always 150 health
+	Int(charm, 0x18) = 2; Int(charm, 0x20) = 5; Int(charm, 0x24) = 36; Int(charm, 0x28) = 2;
+	Int(h, 0xC0) = at[7];
 	int free = 0; while (free < 223 && Int(Loadout(h, free), 0x10C) >= 0) free++; // all taken: the last one, this session only
 	auto l = Loadout(h, free);
 	memset(l + 0xC, 0, 0x100); strcpy((char*)l + 0xC, "BOSSFALL");
@@ -232,7 +278,143 @@ static bool GiveGear(uint8_t* h) {
 	for (int i = 0; i < 27; i++) { int item = Int(h, 0xA8 + 4 * (i / 3)); Int(l, 0x130 + 4 * i) = item > 0 && i < 21 ? Int(Equip(h, item), 0x30 + 4 * (i % 3)) : -1; }
 	return true;
 }
+// A full pouch (24 places of 16 bytes: item at +8, count at +12) and, for bows and bowguns, a full ammo pouch (18 places).
+static void FillPouch(uint8_t* h) {
+	static const int items[24][2] = { { 1, 10 }, { 2, 10 }, { 3, 2 }, { 4, 1 }, { 7, 10 }, { 9, 10 }, { 19, 2 }, { 13, 5 }, { 1000, 5 }, // potion, mega, max, ancient, nulberry, ration, mega dash juice, cool and hot drink
+		{ 20, 3 }, { 22, 3 }, { 26, 3 }, { 28, 3 }, { 1008, 2 }, // might seed, mega demondrug, mega armorskin, lifepowder, dust of life
+		{ 80, 1 }, { 81, 1 }, { 59, 8 }, { 60, 3 }, { 75, 3 }, { 76, 2 }, // pitfall trap, shock trap, tranq bomb, flash pod, large and mega barrel bomb
+		{ 90, 1 }, { 91, 1 }, { 92, 1 }, { 93, 1 } }; // power charm and talon, armor charm and talon
+	static const int coatings[18][2] = { { 175, 50 }, { 176, 20 }, { 177, 20 }, { 178, 20 }, { 180, 20 } };
+	static const int ammo[18][2] = { { 138, 50 }, { 139, 50 }, { 140, 40 }, { 141, 30 }, { 142, 20 }, { 143, 50 }, { 144, 30 }, { 145, 15 }, { 146, 5 }, { 147, 5 }, { 148, 5 }, { 152, 50 }, { 153, 50 }, { 154, 50 }, { 155, 50 }, { 156, 10 }, { 168, 20 } };
+	auto put = [&](int ofs, const int(*from)[2], int n) { for (int i = 0; i < n; i++) { Int(h, ofs + 16 * i + 8) = from[i][0]; Int(h, ofs + 16 * i + 12) = from[i][1]; } };
+	put(0x38080, items, 24);
+	if (g_req.set.cls >= 11) put(0x38200, g_req.set.cls == 11 ? coatings : ammo, 18);
+}
 static int Stage() { auto a = Rd<uint8_t*>(pArea); return a ? Rd<int>(a, 0xD328) : 0; }
+
+// ---------- the quest ----------
+static uint8_t* const pQuest = (uint8_t*)0x14500ED30;  // sQuest*: quest at 0x4C, 0x54 = 2 in the quest, 3 completed, 5 failed
+static uint8_t* const pPlayer = (uint8_t*)0x14500ECA0; // sPlayer*: own player at 0xAE40, then 24 of 0x740 bytes from 0x48
+static uint8_t* const pCamera = (uint8_t*)0x1451C4400; // sMhCamera*: camera of the first view at 0x58, its place at 0x150, what it looks at at 0x170
+static uint8_t* const pUnit = (uint8_t*)0x1451238C8;   // sMhUnit*: first monster at 0x840, each one gives the next at 0x30
+struct Vec { float x, y, z; };
+static Vec& Pos(uint8_t* unit) { return *(Vec*)(unit + 0x160); }
+static uint8_t* Player() {
+	auto s = Rd<uint8_t*>(pPlayer); auto own = Rd<uint8_t*>(s, 0xAE40);
+	for (int i = 0; s && i < 24; i++) if (auto e = s + 0x48 + i * 0x740; Rd<uint8_t*>(e) == own) return Rd<uint8_t*>(e, 0x10);
+	return nullptr;
+}
+static uint8_t* Monster() {
+	auto u = Rd<uint8_t*>(Rd<uint8_t*>(pUnit), 0x840);
+	for (int i = 0; u && i < 200; i++, u = Rd<uint8_t*>(u, 0x30)) {
+		auto name = [&] { auto f = Rd<uint8_t*>(Rd<uint8_t*>(u), 0x20); auto dti = f + 7 + *(int*)(f + 3); return Rd<const char*>(dti, 8); }(); // each class gives its name: uEm007...
+		if (strncmp(name, "uEm", 3) || !isdigit((unsigned char)name[3]) || Rd<int>(u, 0x12280) != g_req.monster) continue;
+		if (auto hp = Rd<uint8_t*>(u, 0x7670); hp && Rd<float>(hp, 0x64) > 0) return u;
+	}
+	return nullptr;
+}
+// The hunter has eaten: the game's own function, as after a meal at the canteen.
+static void Eat() {
+	auto s = Rd<uint8_t*>(pPlayer);
+	static auto apply = (void(*)(uint8_t*, uint64_t, void*))Scan("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 55 41 56 41 57 48 83 EC 50 33 DB 48 8D 71 50 8B FB 4C 8B DE 4D 8B F8 4C 8B F2 4C 8B E9");
+	if (!apply) return Log("no meal");
+	alignas(8) uint8_t meal[0x28]; memcpy(meal, s + 0x3E0, 0x28);
+	const int levels[8] = { 5, 2, 3, 3, 3, 32, 28, 9 }; // health +50, stamina +50, attack, defense and resistances +15; Felyne Moxie, Foodie, Defender (Hi)
+	memcpy(meal + 8, levels, sizeof levels);
+	apply(s, Rd<uint64_t>(s, 0xAE40), meal);
+	Log("meal eaten");
+}
+static uint8_t* QuestData(uint8_t* q, int id) {
+	auto list = (uint8_t**)(q + 0xAEA8); auto n = Rd<uint64_t>(q, 0xCEA8);
+	for (uint64_t i = 0; i < n && i < 1024; i++) if (Int(list[i], 0xB0 + 0x30) == id) return list[i] + 0xB0;
+	return nullptr;
+}
+// An arena quest takes the monster, rank and difficulty of the monster's own quest; the place stays the arena.
+static bool Borrow(uint8_t* q) {
+	auto to = QuestData(q, g_req.quest), from = QuestData(q, g_req.from);
+	if (!to || !from || Int(from, 0x60) << 16 >> 16 != g_req.monster) return false;
+	memcpy(to + 0x34, from + 0x34, 0x10); memcpy(to + 0x48, from + 0x48, 0x28); // stars and rank; level and objective (the stage is in between)
+	if (g_req.quest == 991) Int(to, 0x44) = Int(from, 0x44); // Safi'jiiva: only in its own lair, which its siege quest never starts
+	for (int ofs : { 0xA0, 0xF4, 0x110 }) Int(to, ofs) = Int(from, ofs); // first monster: which, health and strength levels
+	return true;
+}
+static void Result(const char* how) {
+	std::ofstream(g_dir + "\\result.json") << "{\"" << how << "\":\"" << g_req.boss << "\"}";
+	Log("result: %s", how);
+}
+// Runs in the game's own thread, before each of its updates.
+static void Frame() {
+	static DWORD landed; static int tries;
+	static enum { Village, Travel, Move, Fight, Over } at;
+	static DWORD since; // start of the current wait
+	DWORD now = GetTickCount();
+	if (static DWORD last; !g_req.autotest.empty() && now - last > 200) {
+		last = now;
+		uint64_t v[5] = {}; std::ifstream in(g_dir + "\\call.txt"); // the test calls a function of the game: address, then up to 4 values (hexadecimal)
+		if (in) { for (auto& x : v) in >> std::hex >> x; in.close(); DeleteFileA((g_dir + "\\call.txt").c_str()); }
+		if (v[0]) Log("call %llx = %llx", v[0], ((uint64_t(*)(uint64_t, uint64_t, uint64_t, uint64_t))v[0])(v[1], v[2], v[3], v[4]));
+	}
+	auto q = Rd<uint8_t*>(pQuest);
+	if (!g_ready || !q) return;
+	int stage = Stage();
+
+	if (at == Village) {
+		static bool filled;
+		if (stage <= 0 || !Hunter() || !Player()) { since = now; return; }
+		if (!filled) { FillPouch(Hunter()); Eat(); filled = true; Log("pouch filled"); }
+		if (!g_req.quest || now - since < 1500) return;
+		static auto accept = (void(*)(uint8_t*, int, bool))Scan("40 53 57 41 57 48 83 EC 50 48 8B D9 45 0F B6 F8");
+		static auto depart = (uint64_t(*)(uint8_t*, bool))Scan("48 8B C4 53 55 48 81 EC 08 02 00 00");
+		if (accept && depart && (!g_req.from || Borrow(q))) accept(q, g_req.quest, false);
+		if (!accept || !depart || Int(q, 0x4C) != g_req.quest) { Log("quest %d cannot start", g_req.quest); g_pressA = false; at = Over; return; }
+		depart(q, false);
+		Log("left on quest %d", g_req.quest);
+		at = Travel; since = now;
+	} else if (at == Travel) {
+		if (Int(q, 0x54) != 2 || !Player() || !Monster()) { since = now; return; }
+		// The hunter comes in hanging from a wingdrake, which decides where it is until the landing.
+		static Vec was; auto p = Player(), m = Monster();
+		if (fabsf(Pos(p).x - was.x) + fabsf(Pos(p).y - was.y) + fabsf(Pos(p).z - was.z) > 3) { was = Pos(p); if (now - since < 25000) landed = now; }
+		if (now - since < 2500 || now - landed < 1000) return;
+		g_pressA = false;
+		Vec d = { Pos(m).x - Pos(p).x, Pos(m).y + 80 - Pos(p).y, Pos(m).z - Pos(p).z };
+		for (int ofs : { 0x160, 0xA50 }) { auto& v = *(Vec*)(p + ofs); v.x += d.x; v.y += d.y; v.z += d.z; } // position and its collision: no wall in the way
+		at = Move; since = now;
+	} else if (at == Move) {
+		// From the monster's own place (always solid ground), pushed out in front of it: walls stop this move.
+		auto p = Player(), m = Monster();
+		if (!p || !m) { at = Travel; return; }
+		float* r = (float*)(m + 0x170); // rotation (x, y, z, w)
+		float fx = 2 * (r[0] * r[2] + r[3] * r[1]), fz = 1 - 2 * (r[0] * r[0] + r[1] * r[1]), len = sqrtf(fx * fx + fz * fz);
+		if (len < .01f) { fx = 0; fz = len = 1; }
+		fx /= len; fz /= len;
+		float x = Pos(p).x - Pos(m).x, z = Pos(p).z - Pos(m).z;
+		if (x * x + z * z < 1100 * 1100 && now - since < 700) { Pos(p).x += fx * 60; Pos(p).z += fz * 60; }
+		float yaw = atan2f(-fx, -fz) / 2, face[4] = { 0, sinf(yaw), 0, cosf(yaw) }; memcpy(p + 0x170, face, 16);
+		if (now - since < 700) return;
+		if (x * x + z * z > 1800 * 1800 && ++tries < 4) { at = Travel; since = landed = now - 2500; return; } // it moved away meanwhile
+		// The camera is turned like a player would, until the monster is in the middle.
+		static DWORD turn; static float worst; static short side = 30000; if (!turn) turn = now;
+		auto cam = Rd<uint8_t*>(Rd<uint8_t*>(pCamera), 0x58); float off = 0;
+		if (cam) {
+			Vec at = *(Vec*)(cam + 0x150), to = *(Vec*)(cam + 0x170); float ax = to.x - at.x, az = to.z - at.z, bx = Pos(m).x - at.x, bz = Pos(m).z - at.z;
+			off = fabsf(atan2f(ax * bz - az * bx, ax * bx + az * bz)) * 57.3f;
+		}
+		if (off > 12 && now - turn < 4000) {
+			if (!g_stick) worst = off; else if (off > worst + 5) { side = -side; worst = off; } // the wrong way (or an inverted camera)
+			else if (off < worst) worst = off;
+			g_stick = side; return;
+		}
+		g_stick = 0; Log("camera %.0f degrees off after %u ms", off, now - turn);
+		Log("in front of monster %d: %.0f away, health %.0f, stage %d, quests at %p", g_req.monster, sqrtf(x * x + z * z), Rd<float>(Rd<uint8_t*>(p, 0x7630), 0x60), stage, q);
+		at = Fight;
+	} else if (at == Fight) {
+		int state = Int(q, 0x38) == 3 ? q[0x29460] : Int(q, 0x54); // the first one when the game counts itself in a session
+		if (state != 3 && state != 5) return;
+		Result(state == 3 ? "done" : "lost");
+		at = Over;
+	}
+}
 
 static DWORD WINAPI Main(void*) {
 	bool safe = false, blocked = false;
@@ -240,13 +422,14 @@ static DWORD WINAPI Main(void*) {
 	Log(safe ? "the save is read only from here, and the game offline" : "the save cannot be protected: nothing is changed");
 	if (!safe) { if (!g_req.autotest.empty()) TerminateProcess(GetCurrentProcess(), 1); return 0; }
 	if (!g_req.autotest.empty()) { if (!Mute()) { Log("cannot mute: closed"); TerminateProcess(GetCurrentProcess(), 1); } Log("muted"); SetEvent(g_muted); HookPresent(); PostMessageA(FakeActive(), WM_ACTIVATEAPP, 1, 0); PostMessageA(FakeActive(), WM_ACTIVATE, 1, 0); PostMessageA(FakeActive(), WM_SETFOCUS, 0, 0); }
+	g_ready = true;
 	for (int last = -1; ; Sleep(100)) {
 		// The save is read at the start and again when the player picks "Start": the gear is put back until the hunter is in
 		// the village (from there the player may change it). A hunter's data is complete when its equipment box is numbered.
 		if (auto a = Rd<uint8_t*>(Rd<uint8_t*>(pUserData), 0xA8); g_req.gear && a && Stage() <= 0)
 			for (int i = 0; i < 3; i++) {
 				auto h = a + i * 0x26CC00ll;
-				if (Int(Equip(h, 2499), 0x8) == 2499 && !Wears(h) && GiveGear(h)) Log("hunter %d: gear worn", i + 1);
+				if (Int(Equip(h, 2499), 0x8) == 2499 && !Wears(h) && GiveGear(h)) { Log("hunter %d: gear worn", i + 1); g_pressA = g_req.quest != 0; } // never pressed without a hunter: it would create one
 			}
 		if (g_req.noAch && !blocked && (blocked = NoAchievements())) Log("achievements blocked");
 		if (Stage() != last) { last = Stage(); Log("stage %d, gear worn: %d", last, last > 0 && Hunter() && Wears(Hunter())); }
@@ -261,7 +444,9 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, void*) {
 	g_log = _fsopen((g_dir + "\\bossfall.log").c_str(), "w", _SH_DENYNO);
 	Log("request %s, gear: %d", g_req.boss.c_str(), g_req.gear);
 	g_muted = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-	if (!g_req.autotest.empty() && !(Replace("combase.dll", "CoCreateInstance", MutedCreate) && Replace("xinput9_1_0.dll", "XInputGetState", FakePad) && Replace("xinput9_1_0.dll", "XInputGetCapabilities", FakeCaps) && Replace("user32.dll", "GetForegroundWindow", FakeActive))) { Log("self-test refused"); TerminateProcess(GetCurrentProcess(), 1); }
+	bool pad = (g_req.quest || !g_req.autotest.empty()) && Replace("xinput9_1_0.dll", "XInputGetState", FakePad) && Replace("xinput9_1_0.dll", "XInputGetCapabilities", FakeCaps);
+	if (!g_req.autotest.empty() && !(pad && Replace("combase.dll", "CoCreateInstance", MutedCreate) && Replace("user32.dll", "GetForegroundWindow", FakeActive) && Replace("user32.dll", "ClipCursor", NoClip) && Replace("user32.dll", "SetCursorPos", NoMove))) { Log("self-test refused"); TerminateProcess(GetCurrentProcess(), 1); }
+	Log("frame hook: %d", HookFrame());
 	CreateThread(nullptr, 0, Main, nullptr, 0, nullptr);
 	return TRUE;
 }

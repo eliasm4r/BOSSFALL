@@ -71,7 +71,7 @@
       closeModal();
     }
     box.querySelector('.bar i').style.transform = `scaleX(${upd.p})`;
-    box.querySelector('.st').textContent = upd.ready ? tr('Installation : BOSSFALL se ferme, puis revient tout seul dans environ 30 s.', 'Installing: BOSSFALL closes, then comes back on its own in about 30 s.') : tr(`Téléchargement ${Math.round(upd.p * 100)} %`, `Downloading ${Math.round(upd.p * 100)}%`);
+    box.querySelector('.st').textContent = upd.ready ? tr('Installation : la nouvelle version s\'ouvre toute seule dans environ 30 s.', 'Installing: the new version opens on its own in about 30 s.') : tr(`Téléchargement ${Math.round(upd.p * 100)} %`, `Downloading ${Math.round(upd.p * 100)}%`);
     box.querySelector('button').hidden = !!upd.ready;
     if (upd.ready) api.installUpdate();
   }
@@ -201,8 +201,20 @@
         if (!isHost) return;
         const games = allGames().filter(g => room.selected.includes(g.appid));
         const ids = Object.keys(p).filter(id => p[id].online);
+        if (!m.go) { // every PC first says what it lacks (runCheck); the race starts by itself once nobody lacks anything
+          const id = room.checkId = (room.checkId || 0) + 1;
+          room.check = { id, by: {} };
+          setTimeout(() => { // no answer: an older BOSSFALL, or a lost connection
+            if (room?.check?.id !== id) return;
+            for (const x of Object.keys(room.players)) if (room.players[x].online) room.check.by[x] ??= [{ appid: '', name: tr('pas de réponse', 'no answer'), what: tr('met BOSSFALL à jour', 'update BOSSFALL') }];
+            sync();
+          }, 20000);
+          break;
+        }
+        const lacks = room.check?.by || {};
+        room.check = null;
         const hostEx = p[HOST]?.excluded || []; // what the host unchecked is off for everyone
-        const ex = Object.fromEntries(ids.map(id => [id, [...p[id].excluded, ...hostEx]]));
+        const ex = Object.fromEntries(ids.map(id => [id, [...p[id].excluded, ...hostEx, ...games.filter(g => lacks[id]?.some(x => x.appid === String(g.appid))).flatMap(g => g.bosses.map(b => g.appid + ':' + b))]]));
         try {
           room.race = Game.createRace(ids, games, Math.random, ex, room.opts);
           room.raceId++;
@@ -212,6 +224,15 @@
         }
         break;
       }
+      case 'ready': // this player's answer to the check
+        if (!p[pid] || !room.check || m.id !== room.check.id) return;
+        room.check.by[pid] = (Array.isArray(m.missing) ? m.missing : []).slice(0, 200).map(x => ({ appid: String(x?.appid), name: String(x?.name).slice(0, 80), what: String(x?.what).slice(0, 200) }));
+        if (Object.keys(p).every(id => !p[id].online || room.check.by[id]?.length === 0)) return apply(HOST, { a: 'start', go: true });
+        break;
+      case 'checkoff':
+        if (!isHost) return;
+        room.check = null;
+        break;
       case 'win':
         if (room.race) room.race = Game.succeed(room.race, pid);
         break;
@@ -247,9 +268,32 @@
   function render() {
     if (!room) return;
     showUpdate();
-    if (room.race) return renderRace();
+    if (room.check && room.check.id !== checked) { checked = room.check.id; runCheck(); }
+    if (room.race) { if ($('#check')) closeModal(); return renderRace(); }
     built = null;
     renderLobby();
+    renderCheck();
+  }
+
+  // Before the race: does every player have what the picked games need?
+  let checked = 0; // last check answered
+  async function runCheck() {
+    const id = room.check.id;
+    const wanted = allGames().filter(g => room.selected.includes(g.appid) && !settings.urls?.[g.appid] && !g.play && !g.links && (!settings.paths?.[g.appid] || g.ready)).map(g => ({ appid: String(g.appid), name: g.name }));
+    const missing = await api.setupCheck(wanted).catch(e => [{ appid: '', name: 'BOSSFALL', what: e.message }]);
+    act({ a: 'ready', id, missing });
+  }
+  function renderCheck() {
+    const c = room.check, m = $('#modal');
+    if (!c) { if ($('#check')) closeModal(); return; }
+    if (!m.hidden && !$('#check')) return; // another window is open over it (setup): back here once it is closed
+    const on = Object.keys(room.players).filter(id => room.players[id].online), all = on.every(id => c.by[id]), mine = c.by[myId]?.length;
+    modal(`<div id="check"><h2>${tr('Tout le monde est prêt ?', 'Is everyone ready?')}</h2>
+      ${on.map(id => { const l = c.by[id]; return `<div class="boss"><span class="${l ? (l.length ? 'ko' : 'ok') : 'dim'}">${l ? (l.length ? '✗' : '✓') : '…'}</span><b>${esc(room.players[id].name)}</b>
+        <span class="dim" style="flex:1">${l ? (l.length ? l.map(x => esc(`${x.name} : ${x.what}`)).join('<br>') : tr('tout est installé', 'everything is installed')) : tr('vérification…', 'checking…')}</span></div>`; }).join('')}
+      ${all ? `<p class="dim">${tr('La course démarre toute seule dès que tout est installé partout.', 'The race starts on its own once everything is installed everywhere.')}</p>` : ''}
+      <div class="row">${mine ? `<button class="g" data-act="setup">${tr('Installer', 'Install')}</button><button class="g" data-act="recheck">${tr('Revérifier', 'Check again')}</button>` : ''}<span class="spacer"></span>
+      ${role === 'host' ? `<button class="g" data-act="checkoff">${tr('Annuler', 'Cancel')}</button>${all ? `<button data-act="startgo">${tr('Lancer sans les jeux manquants', 'Start without the missing games')}</button>` : ''}` : ''}</div></div>`);
   }
 
   function renderLobby() {
@@ -623,7 +667,7 @@
     loadoutPick = res;
     modal(`${html}<div class="row"><span class="spacer"></span><button class="g" data-act="close">${tr('Annuler', 'Cancel')}</button></div>`, 'wide');
   });
-  const chooseClass = (boss, classes) => choose(`<h2>${tr('Choisis ta classe d\'arme', 'Pick your weapon class')}</h2><p class="dim">${tr(`Contre ${esc(boss)}. L'arme et le reste du stuff sont ensuite tirés au sort.`, `Against ${esc(boss)}. The weapon and the rest of the gear are then drawn at random.`)}</p>
+  const chooseClass = (boss, classes, hero) => choose(`<h2>${hero ? tr('Choisis ton personnage', 'Pick your Nightfarer') : tr('Choisis ta classe d\'arme', 'Pick your weapon class')}</h2><p class="dim">${hero ? tr(`Contre ${esc(boss)}. Les armes, les talismans et les objets sont ensuite tirés au sort.`, `Against ${esc(boss)}. Weapons, talismans and items are then drawn at random.`) : tr(`Contre ${esc(boss)}. L'arme et le reste du stuff sont ensuite tirés au sort.`, `Against ${esc(boss)}. The weapon and the rest of the gear are then drawn at random.`)}</p>
       <div class="classes">${classes.map((c, i) => `<button class="g" data-act="pickloadout" data-i="${i}"><img src="${esc(c.img)}" alt="">${esc(c.name)}</button>`).join('')}</div>`);
   const chooseLoadout = (boss, choices) => choose(`<h2>${tr('Choisis ton stuff', 'Pick your gear')}</h2><p class="dim">${tr(`Contre ${esc(boss)}.`, `Against ${esc(boss)}.`)}</p>
       ${choices.map((c, i) => `<div class="sub row"><h3>${tr('Stuff', 'Gear')} ${i + 1}</h3><span class="spacer"></span><button class="mini" data-act="pickloadout" data-i="${i}">${tr(`Prendre le stuff ${i + 1}`, `Take gear ${i + 1}`)}</button></div>${gearView(c)}`).join('')}`);
@@ -637,14 +681,20 @@
     if (!pr.ok) return toast(pr.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     let gear = null;
     if (pr.classes) { // MH World: a weapon class, then 1 of the gear sets drawn; the mod equips it, or it stays on screen to equip by hand
-      const cls = await chooseClass(b.name, pr.classes);
+      const cls = await chooseClass(b.name, pr.classes, pr.hero);
       if (cls == null) return;
-      const choices = await api.drawGear(b.appid, b.name, cls);
-      const i = await chooseLoadout(b.name, choices);
-      if (i == null) return;
-      gear = choices[i];
-      const g = pr.inGame ? await api.pickGear(b.appid, b.name, i) : { ok: true };
-      if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
+      if (pr.hero) { // Nightreign: the gear is drawn for that Nightfarer, then the game starts
+        const g = await api.pickGear(b.appid, b.name, cls);
+        if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
+        Object.assign(pr, g);
+      } else {
+        const choices = await api.drawGear(b.appid, b.name, cls);
+        const i = await chooseLoadout(b.name, choices);
+        if (i == null) return;
+        gear = choices[i];
+        const g = pr.inGame ? await api.pickGear(b.appid, b.name, i) : { ok: true };
+        if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
+      }
     }
     // a mod-driven game may need its own launcher (Terraria -> tModLoader)
     const target = pr.launch || settings.urls?.[b.appid] || g?.links?.[b.name] || g?.play || settings.paths?.[b.appid] || (isSteam(b.appid) ? b.appid : null);
@@ -652,10 +702,11 @@
     const s = await api.applySave(b.appid, b.name);
     if (!s.ok) return toast(s.error + tr(' — jeu non lancé, rien n\'a été modifié.', ' — game not launched, nothing was changed.'), 7000);
     if (!pr.started) api.launch(target).catch(() => toast(tr('Impossible de lancer le jeu.', 'Could not launch the game.')));
-    if (pr.msg && !pr.manual) watchBoss(b);
+    if ((pr.msg || pr.inGame) && !pr.manual) watchBoss(b);
     if (gear) return modal(`<h2>${pr.inGame ? tr('Ton stuff contre', 'Your gear against') : tr('À équiper contre', 'Equip against')} ${esc(b.name)}</h2>${gearView(gear)}
-      ${pr.inGame ? `<p>${tr('Ton chasseur le porte dès le chargement de la partie (aussi dans tes tenues, sous le nom « BOSSFALL »). Le jeu reste hors ligne et rien n\'est enregistré pendant cette session : ta sauvegarde reste comme avant.', 'Your hunter wears it as soon as the game loads (also in your loadouts, named “BOSSFALL”). The game stays offline and nothing is saved during this session: your save stays as it was.')}</p>` : ''}
-      <p class="dim">${tr('Valide le boss à la main une fois battu.', 'Validate the boss by hand once beaten.')}</p>
+      ${pr.inGame ? `<p>${tr('Ne touche à rien : le jeu passe l\'écran titre et le village tout seul, puis te met devant le monstre avec ce stuff, le ventre plein et le sac rempli (potions, pièges, bombes, charmes et griffes de force et d\'armure), plus un collier de vitalité.', 'Hands off: the game goes through the title screen and the village on its own, then puts you in front of the monster with this gear, a full meal and a full pouch (potions, traps, bombs, power and armor charms and talons), plus a health charm.')}</p>
+      <p class="dim">${tr('Victoire et défaite sont détectées toutes seules. Le jeu reste hors ligne et rien n\'est enregistré : ta sauvegarde reste comme avant.', 'Wins and losses are detected on their own. The game stays offline and nothing is saved: your save stays as it was.')}</p>`
+    : `<p class="dim">${tr('Valide le boss à la main une fois battu.', 'Validate the boss by hand once beaten.')}</p>`}
       <div class="row"><span class="spacer"></span><button data-act="close">OK</button></div>`, 'wide');
     toast(pr.msg || (s.used ? tr(`Sauvegarde devant ${b.name} installée. Lancement…`, `Save in front of ${b.name} in place. Launching…`) : tr(`Lancement de ${g?.name || b.game}…`, `Launching ${g?.name || b.game}…`)), pr.msg ? 8000 : 4000);
   }
@@ -716,6 +767,9 @@
       case 'savecustom': return saveCustom();
       case 'none': return act({ a: 'select', list: [] });
       case 'start': return act({ a: 'start' });
+      case 'startgo': return act({ a: 'start', go: true });
+      case 'checkoff': return act({ a: 'checkoff' });
+      case 'recheck': return runCheck();
       case 'play': return launchCurrent();
       case 'cardplay': if (el.classList.contains('cur')) launchCurrent(); return;
       case 'win': Sfx.ok(); return act({ a: 'win' });

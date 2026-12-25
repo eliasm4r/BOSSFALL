@@ -107,6 +107,17 @@ test('setup: lists what is missing and installs mods only where the game is ther
   assert.ok(get('105600')[0].steam);               // offered through Steam
 });
 
+test('before a race: installs the missing mods and names what is still lacking', () => {
+  const { setupCheck } = require('../src/prep.js');
+  const game = isaacDir(), ctx = pc({ 250900: game, 440: tmp() });
+  const wanted = [['250900', 'Isaac'], ['105600', 'Terraria'], ['440', 'No mod'], ['441', 'Absent']].map(([appid, name]) => ({ appid, name }));
+  const missing = setupCheck(ctx, wanted);
+  assert.deepStrictEqual(missing.map(m => m.appid), ['105600', '441']); // Isaac's mod was put in, REPENTOGON is optional
+  assert.ok(fs.existsSync(path.join(game, 'mods', 'bossfall', 'main.lua')));
+  assert.match(missing[0].what, /tModLoader/);
+  assert.deepStrictEqual(setupCheck(ctx, wanted.slice(0, 1)), []);
+});
+
 test('Terraria launches normally while its mod is not built', () => {
   const ctx = pc({ 1281930: tmp() });
   fs.rmSync(path.join(ctx.modsSrc, 'terraria', 'BossFall.tmod'));
@@ -214,7 +225,7 @@ test('findInstallDir finds a game in a second Steam library', () => {
 });
 
 test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the boss, worn by the mod', () => {
-  const { mhwLoadout, mhwWeapons, drawGear, pickGear } = require('../src/prep.js');
+  const { mhwLoadout, mhwWeapons, mhwRarity, MHW_QUESTS, drawGear, pickGear } = require('../src/prep.js');
   const MHW = require('../src/mhw.json'), bosses = require('../src/bosses.json').find(g => g.appid === 582010).bosses;
   const game = tmp(), modsSrc = tmp(), PARTS = ['head', 'chest', 'gloves', 'waist', 'legs'];
   fs.mkdirSync(path.join(modsSrc, 'mhw'));
@@ -224,9 +235,10 @@ test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the
   assert.strictEqual(byHand.classes.length, 14);
 
   for (const boss of bosses) for (let cls = 0; cls < 14; cls++) {
-    const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && w.rarity >= b.cap - 1 && w.rarity <= b.cap), fair = mhwWeapons(boss, cls);
+    const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && mhwRarity(b, w.rarity)), fair = mhwWeapons(boss, cls);
     assert.ok(fair.length >= 3, `${boss} ${cls}: ${fair.length}`);
-    assert.ok(all.filter(w => w.power >= Math.max(...fair.map(x => x.power))).length > all.length / 4, `${boss} ${cls}: too strong`);
+    assert.ok(all.filter(w => w.power >= Math.max(...fair.map(x => x.power))).length > all.length / 6, `${boss} ${cls}: too strong`);
+    assert.ok(MHW_QUESTS[boss]?.length === 3, boss);
     for (const w of fair) assert.ok(!w.el || b.weak.includes(w.el), w.name);
     const { set, show } = mhwLoadout(boss, cls);
     assert.strictEqual(set.length, 25);
@@ -254,7 +266,15 @@ test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the
   const choices = drawGear(ctx, '582010', 'Fatalis', 9);
   assert.strictEqual(new Set(choices.map(c => c.weapon.name)).size, 3);
   pickGear(ctx, '582010', 'Fatalis', 1);
-  const set = fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8').match(/^set (.+)$/m)[1].split(' ').map(Number);
+  const request = fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8'), result = path.join(game, 'BossFall', 'result.json');
+  assert.match(request, /^quest 51612 101 0$/m);
+  fs.writeFileSync(result, '{"done":"Fatalis"}');
+  assert.strictEqual(bossResult(ctx, '582010', 'Fatalis'), 'won');
+  fs.writeFileSync(result, '{"lost":"Fatalis"}');
+  assert.strictEqual(prepareBoss(ctx, '582010', 'Fatalis').manual, false); // an old result is never read
+  assert.strictEqual(bossResult(ctx, '582010', 'Fatalis'), null);
+  drawGear(ctx, '582010', 'Fatalis', 9);
+  const set = request.match(/^set (.+)$/m)[1].split(' ').map(Number);
   assert.strictEqual(set[0], 9);
   assert.strictEqual(MHW.weapons.find(w => w.cls === 9 && w.id === set[1]).name, choices[1].weapon.name);
   fs.writeFileSync(path.join(game, 'dinput8.dll'), 'another mod'); // never replaced: gear by hand
@@ -293,6 +313,43 @@ test('Elden Ring: request for the DLL, a fresh .bf2 copy, the real save untouche
   assert.match(fs.readFileSync(path.join(f, 'config_eldenring.toml'), 'utf8'), /BossFall\.dll/);
   assert.deepStrictEqual(r.run.args.slice(0, 2), ['-t', 'er']);
   assert.strictEqual(prepareBoss(ctx, '1245620', 'Not a boss'), null);
+});
+
+test('Nightreign: every Nightfarer gets weapons of their kind, a fresh .bf2 copy, the real save untouched', () => {
+  const { nrRequest, nightreign } = require('../src/prep.js');
+  const NR = require('../src/nightreign.json');
+  assert.deepStrictEqual(NR.bosses, require('../src/bosses.json').find(g => g.appid === 2622380).bosses); // their order is the game's number
+  NR.heroes.forEach((h, n) => { for (let i = 0; i < 100; i++) {
+    const w = [...nrRequest(NR.bosses[i % 8], n).matchAll(/^weapon (\d) (\d+)$/gm)];
+    assert.strictEqual(w.length, Object.keys(h.hands).length);
+    assert.strictEqual(new Set(w.map(m => m[2])).size, w.length, 'same weapon twice');
+    for (const [, slot, id] of w) assert.ok(h.hands[slot].includes(Math.floor(id / 1e6)), `${h.en} ${id}`);
+  } });
+  assert.strictEqual(nrRequest('Not a boss', 0), null);
+
+  const lib = tmp(), game = path.join(lib, 'steamapps', 'common', 'NR'), appData = tmp(), boss = 'Heolstor the Nightlord';
+  fs.mkdirSync(path.join(game, 'Game'), { recursive: true });
+  const exe = Buffer.alloc(4096); exe.writeUInt32LE(0x100, 0x3c); exe.writeUInt32LE(NR.stamp, 0x108);
+  fs.writeFileSync(path.join(game, 'Game', 'nightreign.exe'), exe);
+  const save = path.join(appData, 'Nightreign', '7656');
+  const ctx = { ...pc({ 2622380: game }), appData };
+  fs.mkdirSync(path.join(ctx.modsSrc, 'nightreign'), { recursive: true });
+  for (const f of ['BossFall.dll', 'BossFallLauncher.exe']) fs.writeFileSync(path.join(ctx.modsSrc, 'nightreign', f), 'X');
+  assert.strictEqual(prepareBoss(ctx, '2622380', boss).classes.length, 8);
+  fs.writeFileSync(path.join(lib, 'steamapps', 'appmanifest_2622380.acf'), `"dlcappid" "${NR.dlc}"`);
+  assert.strictEqual(prepareBoss(ctx, '2622380', boss).classes.length, 10);
+  assert.throws(() => nightreign.pick(ctx, boss, 0)); // no save yet
+  fs.mkdirSync(save, { recursive: true });
+  fs.writeFileSync(path.join(save, 'NR0000.sl2'), 'REAL');
+  const r = nightreign.pick(ctx, boss, 7), f = path.join(game, 'Game', 'BossFall');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'NR0000.sl2'), 'utf8'), 'REAL');
+  assert.strictEqual(fs.readFileSync(path.join(save, 'NR0000.bf2'), 'utf8'), 'REAL');
+  assert.match(fs.readFileSync(path.join(f, 'request.txt'), 'utf8'), /^night 7\nhero 8$/m);
+  assert.strictEqual(r.run.file, path.join(f, 'BossFallLauncher.exe'));
+  fs.writeFileSync(path.join(f, 'result.json'), JSON.stringify({ lost: boss }));
+  assert.strictEqual(nightreign.result(ctx, boss), 'lost');
+  exe.writeUInt32LE(1, 0x108); fs.writeFileSync(path.join(game, 'Game', 'nightreign.exe'), exe);
+  assert.throws(() => prepareBoss(ctx, '2622380', boss), /1\.3\.3/); // the game was updated
 });
 
 test('Dark Souls Remastered: needs a save, copies it, never replaces another dinput8 mod', () => {

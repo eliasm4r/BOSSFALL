@@ -4,6 +4,7 @@ BOSSFALL bundles the following third-party software, unchanged:
   Installed into Unity games (Cuphead, Enter the Gungeon, Hollow Knight: Silksong) to load the BOSSFALL plugins.
 - Mod Engine 2 (src/mods/eldenring/modengine2) - https://github.com/soulsmods/ModEngine2 - MIT, see src/mods/eldenring/ModEngine2-LICENSE.txt
   Starts Elden Ring offline with the BOSSFALL DLL.
+- NightfarerTool (addresses and call sequences used by mods-src/nightreign) - https://github.com/1recyclebin1/NightfarerTool - MIT, see src/mods/nightreign/NightfarerTool-LICENSE.txt
 - PeerJS (node_modules/peerjs) - https://github.com/peers/peerjs - MIT
   Peer-to-peer rooms.
 - Cinzel, Cormorant Garamond, Inter (src/fonts) - https://fonts.google.com - SIL Open Font License 1.1, see src/fonts/*-OFL.txt

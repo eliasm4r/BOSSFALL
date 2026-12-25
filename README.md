@@ -61,8 +61,9 @@ game, and BOSSFALL sees the win or the death by itself.
 
 ## Install
 
-1. Download **`BOSSFALL-Setup.exe`** from the [latest release](https://github.com/eliasm4r/BOSSFALL/releases/latest).
-2. Double-click it. BOSSFALL installs itself and opens; a shortcut is put on the desktop.
+1. Download **`BOSSFALL.exe`** from the [latest release](https://github.com/eliasm4r/BOSSFALL/releases/latest).
+2. Double-click it. There is nothing to install: BOSSFALL opens and puts a shortcut on the desktop. Keep the file where you
+   like; the first start takes about 20 seconds, the next ones 2.
 3. Type your name, then **Play solo**, **Create a room** (give the code to your friends) or **Join**.
 4. Press **Install** (bottom right of the home screen), then **Install all** once: it puts the BOSSFALL mods in the
    supported games it finds.
@@ -80,12 +81,12 @@ game, and BOSSFALL sees the win or the death by itself.
 
 | What | Where |
 |---|---|
-| The program | `%LOCALAPPDATA%\Programs\BOSSFALL` |
+| The program | `BOSSFALL.exe`, where you put it; its unpacked files in `%LOCALAPPDATA%\BOSSFALL` |
 | Your settings (name, ticked games, difficulties, game paths) | `%APPDATA%\BOSSFALL\settings.json` |
 | Copies of your saves, made before a save is swapped (last 5 kept) | `%APPDATA%\BOSSFALL\backups` |
 | BOSSFALL mods | inside each supported game's folder (`BossFall` folder, BepInEx plugin, tModLoader mod…) |
 
-To remove BOSSFALL: *Settings → Apps → BOSSFALL → Uninstall*. The mods only act when BOSSFALL starts a fight;
+To remove BOSSFALL: delete `BOSSFALL.exe`, its desktop shortcut and the `%LOCALAPPDATA%\BOSSFALL` folder. The mods only act when BOSSFALL starts a fight;
 the rest of the time the games play as usual.
 
 </details>
@@ -101,6 +102,8 @@ the rest of the time the games play as usual.
 - Everyone in the room races the same games by default (**Same games for everyone**), each with their own bosses.
 - Bosses are fought in order. **Beaten** moves you to the next one; **Failed** starts **everything** again, with new bosses.
 - The first player to clear the whole run wins.
+- Before the race, every player's PC checks that the ticked games and their mods are there and puts in the missing mods. The room
+  shows who lacks what; the race starts by itself once everyone is ready, or the host starts it without the missing games.
 - Open a game's **Bosses** window to untick the bosses you cannot do yet (the host's choices apply to the whole room)
   and to set each boss as normal, hard or impossible.
 
@@ -118,12 +121,11 @@ yourself and press **Beaten** or **Failed**.
 | Terraria (through tModLoader) | ✅ | ✅ | ✅ |
 | The Binding of Isaac: Rebirth (Repentance) | ✅ | ✅ | ✅ |
 | Elden Ring (through Mod Engine 2, offline) | ✅ | ✅ beta | ✅ |
+| Elden Ring Nightreign (1.3.3, offline) | ✅ straight into the arena of day 3 | ✅ pick your Nightfarer: level 15, weapons of their kind, talismans, items | ✅ |
 | Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
 | Sekiro: Shadows Die Twice (offline) | ✅ | ✅ | ✅ |
-| Monster Hunter: World (offline) | — (start the quest yourself) | ✅ pick a weapon class, then 1 of 3 sets (weapon, armor, jewels, with pictures), worn in game | — |
+| Monster Hunter: World (offline) | ✅ in the arena, or the boss's own lair | ✅ pick a weapon class, then 1 of 3 sets, worn in game, with a full pouch and a meal | ✅ |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
-
-Being worked on: Elden Ring Nightreign.
 
 ## FAQ
 
@@ -133,11 +135,13 @@ Being worked on: Elden Ring Nightreign.
 <br>
 
 BOSSFALL looks for a new [release](https://github.com/eliasm4r/BOSSFALL/releases) at startup, then every 6 hours. It
-shows the download, closes, and comes back in the new version about 30 seconds later. During a race or in a room it
+shows the download, checks it, replaces `BOSSFALL.exe` and comes back in the new version about 30 seconds later. If the new
+version does not start, the old one is put back. During a race or in a room it
 waits until you are back on the home screen. **Play now** skips the wait: the update then installs when you close
 BOSSFALL. Your settings are kept.
 
-Version 0.1.0 has no update screen: it downloads in the background and installs when you close it.
+Versions 0.1 and 0.2 were installed with a setup and cannot update to the single file: uninstall them in *Settings → Apps*, then
+download `BOSSFALL.exe` once. Your settings are kept.
 
 </details>
 
@@ -146,7 +150,7 @@ Version 0.1.0 has no update screen: it downloads in the background and installs 
 
 <br>
 
-No. The mods play a separate copy (Elden Ring, Dark Souls and Sekiro redirect the game to a BOSSFALL save, Hollow Knight,
+No. The mods play a separate copy (Elden Ring, Nightreign, Dark Souls and Sekiro redirect the game to a BOSSFALL save, Hollow Knight,
 Silksong and Gungeon start a throwaway run and block saving, Terraria uses a throwaway character and world, Monster Hunter reads your save but is kept from writing it). The only feature that
 replaces a save file is **Start in front of the boss** in a game's **Bosses** window, which you set up yourself, and it copies
 your current saves aside first.
@@ -168,7 +172,8 @@ during a BOSSFALL fight. Isaac is not covered (its Lua mods cannot do that), nor
 
 <br>
 
-Elden Ring, Dark Souls Remastered, Sekiro and Monster Hunter: World fights run **offline**: Elden Ring starts through Mod Engine 2 without
+Elden Ring, Nightreign, Dark Souls Remastered, Sekiro and Monster Hunter: World fights run **offline**: Nightreign starts through a small
+launcher without Easy Anti-Cheat (it says it cannot go online: that is expected; Seamless Co-op is not touched), Elden Ring starts through Mod Engine 2 without
 Easy Anti-Cheat, which is why it shows *"Inappropriate activity detected. Unable to use online features."* on the title
 screen; that message only means online play is off for that session. Do not take a BOSSFALL save online.
 
@@ -194,11 +199,11 @@ npm install
 
 npm start        # run it
 npm test         # self-tests (no window)
-npm run dist     # build dist\BOSSFALL-Setup.exe
+npm run dist     # build dist\BOSSFALL.exe
 ```
 
 The game mods live in `mods-src/` (C# BepInEx plugins, a tModLoader mod, native C++ DLLs for Elden Ring,
-Dark Souls, Sekiro and Monster Hunter); their built copies are shipped from `src/mods/`. `tools/*-autotest.*` run each mod against the real game,
+Nightreign, Dark Souls, Sekiro and Monster Hunter); their built copies are shipped from `src/mods/`. `tools/*-autotest.*` run each mod against the real game,
 muted and off screen.
 
 ## Legal

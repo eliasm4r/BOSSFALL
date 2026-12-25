@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { resolveSteamId, ownedGames, commonAppids, findInstallDir } = require('./src/steam.js');
-const { prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall } = require('./src/prep.js');
+const { prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, setupCheck } = require('./src/prep.js');
 const { execFileSync, execFile } = require('child_process');
 const { bossImage } = require('./src/wiki.js');
 const { applySave } = require('./src/saves.js');
@@ -106,18 +106,21 @@ const gameDir = appid => { const p = readJson('settings.json', {}).paths?.[appid
 let azertyMemo;
 const azerty = () => azertyMemo ??= (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
 const prepCtx = () => ({ noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
+// A game started by its own mod launcher (Elden Ring: Mod Engine 2); the command comes from prep.js, never from the page.
+function started({ run, ...r } = {}) {
+  if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: true }, () => {});
+  return { ok: true, ...r, started: !!run };
+}
 ipcMain.handle('boss:prepare', (_, appid, boss) => {
   try {
-    const { run, ...r } = prepareBoss(prepCtx(), appid, boss) || {};
-    // A game started by its own mod launcher (Elden Ring: Mod Engine 2); the command comes from prep.js, never from the page.
-    if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: true }, () => {});
-    return { ok: true, ...r, started: !!run };
+    return started(prepareBoss(prepCtx(), appid, boss) || {});
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('boss:draw', (_, appid, boss, cls) => drawGear(prepCtx(), appid, boss, cls));
-ipcMain.handle('boss:gear', (_, appid, boss, i) => { try { pickGear(prepCtx(), appid, boss, i); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('boss:gear', (_, appid, boss, i) => { try { return started(pickGear(prepCtx(), appid, boss, i) || {}); } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('setup:status', () => setupStatus(prepCtx()));
 ipcMain.handle('setup:install', () => setupInstall(prepCtx()));
+ipcMain.handle('setup:check', (_, wanted) => setupCheck(prepCtx(), wanted.filter(g => /^\d+$/.test(g.appid)).map(g => ({ appid: String(g.appid), name: String(g.name) }))));
 
 // Fight over in game (won or lost): close the game (politely, then forced) and tell the page.
 ipcMain.handle('boss:result', (_, appid, boss) => {
@@ -129,7 +132,14 @@ ipcMain.handle('boss:result', (_, appid, boss) => {
 let updates = null;
 ipcMain.handle('update:install', () => updates?.install());
 
-app.setAppUserModelId('local.bossfall'); // same id as the installer (package.json build.appId): taskbar groups under the BOSSFALL icon
+// Put on the desktop once: deleted by the player, it does not come back; else it follows BOSSFALL.exe when it is moved.
+function desktopShortcut(exe) {
+  const lnk = path.join(app.getPath('desktop'), 'BOSSFALL.lnk');
+  if (readJson('shortcut.json', false) && !fs.existsSync(lnk)) return;
+  if (shell.writeShortcutLink(lnk, { target: exe, cwd: path.dirname(exe), icon: exe, iconIndex: 0, description: 'BOSSFALL', appUserModelId: 'local.bossfall' })) writeJson('shortcut.json', true);
+}
+
+app.setAppUserModelId('local.bossfall'); // same id as the desktop shortcut: taskbar groups under the BOSSFALL icon
 app.whenReady().then(() => {
   const win = new BrowserWindow({
     icon: path.join(__dirname, 'build', 'icon.png'),
@@ -139,14 +149,20 @@ app.whenReady().then(() => {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   // after the page is up, so that looking for an update never delays the start
-  if (app.isPackaged) win.webContents.once('did-finish-load', () => {
-    updates = require('./src/update.js').startUpdates(require('electron-updater').autoUpdater, {
-      version: app.getVersion(),
+  const exe = process.env.BOSSFALL_EXE; // the file the player starts (build/bossfall.nsi)
+  if (app.isPackaged && exe) win.webContents.once('did-finish-load', () => {
+    const fs = require('original-fs'), { startUpdates, clearOld } = require('./src/update.js'); // original-fs: Electron's own takes app.asar for a folder
+    writeJson('started.json', app.getVersion());
+    desktopShortcut(exe);
+    setTimeout(() => clearOld(fs, exe, path.dirname(process.execPath)), 30000);
+    updates = startUpdates({
+      version: app.getVersion(), exe, fs, quit: () => app.quit(),
       send: u => { if (!win.isDestroyed()) win.webContents.send('update', u); },
-      readTries: () => readJson('update.json', {}), writeTries: t => writeJson('update.json', t),
+      readTries: () => readJson('update.json', {}), writeTries: t => writeJson('update.json', t), started: () => readJson('started.json', null),
     });
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => updates?.onQuit());
