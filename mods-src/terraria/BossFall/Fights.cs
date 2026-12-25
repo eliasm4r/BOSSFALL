@@ -53,7 +53,7 @@ namespace BossFall
 				Parts = new int[] { NPCID.SkeletronPrime, NPCID.PrimeCannon, NPCID.PrimeSaw, NPCID.PrimeVice, NPCID.PrimeLaser },
 				Spawn = p => On(p, NPCID.SkeletronPrime), Downed = () => NPC.downedMechBoss3 },
 			new Fight { Name = "Plantera", Stage = 5, Hardmode = true, Place = Place.UndergroundJungle,
-				Parts = new int[] { NPCID.Plantera }, Spawn = p => On(p, NPCID.Plantera), Downed = () => NPC.downedPlantBoss },
+				Parts = new int[] { NPCID.Plantera }, Spawn = p => Near(p, NPCID.Plantera, 600, -300), Downed = () => NPC.downedPlantBoss },
 			new Fight { Name = "Golem", Stage = 6, Hardmode = true, Place = Place.Temple,
 				Parts = new int[] { NPCID.Golem, NPCID.GolemHead, NPCID.GolemFistLeft, NPCID.GolemFistRight, NPCID.GolemHeadFree },
 				Spawn = p => Near(p, NPCID.Golem, 400, -40), Downed = () => NPC.downedGolemBoss },

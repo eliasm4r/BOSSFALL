@@ -6,7 +6,7 @@ using Terraria.Utilities;
 
 namespace BossFall
 {
-	// Random loadout balanced for the boss: what a player usually has by then, never better.
+	// Random loadout balanced for the boss: what a well equipped player has by then.
 	// Stage: 0 Eye, 1 Eater/Brain/Queen Bee, 2 Skeletron, 3 Wall of Flesh, 4 mechs, 5 Plantera,
 	// 6 Golem/Fishron/Empress, 7 Cultist, 8 Moon Lord.
 	public static class Gear
@@ -86,20 +86,20 @@ namespace BossFall
 
 		static readonly Tier[] Tiers = {
 			new Tier { // 0: Eye of Cthulhu
-				Life = 200, Mana = 60, Acc = 2, Potion = ItemID.LesserHealingPotion, Potions = 10, Accessories = PreHmAcc, Ammo = EarlyAmmo,
+				Life = 200, Mana = 60, Acc = 2, Potion = ItemID.HealingPotion, Potions = 10, Accessories = PreHmAcc, Ammo = EarlyAmmo,
 				Weapons = new() {
 					[Cls.Melee] = A(ItemID.GoldBroadsword, ItemID.PlatinumBroadsword, ItemID.EnchantedBoomerang, ItemID.Trident),
 					[Cls.Ranged] = A(ItemID.GoldBow, ItemID.PlatinumBow, ItemID.FlintlockPistol),
-					[Cls.Magic] = A(ItemID.AmethystStaff, ItemID.TopazStaff, ItemID.SapphireStaff, ItemID.RubyStaff, ItemID.WandofSparking),
+					[Cls.Magic] = A(ItemID.SapphireStaff, ItemID.RubyStaff),
 					[Cls.Summon] = A(ItemID.SlimeStaff, ItemID.BabyBirdStaff) },
-				Armor = new() { [Cls.Melee] = S(Gold, Platinum, Silver, Tungsten), [Cls.Ranged] = S(Gold, Platinum, Silver, Tungsten),
-					[Cls.Magic] = S(Gold, Platinum, Silver, Tungsten), [Cls.Summon] = S(Gold, Platinum, Silver, Tungsten) } },
+				Armor = new() { [Cls.Melee] = S(Gold, Platinum), [Cls.Ranged] = S(Gold, Platinum),
+					[Cls.Magic] = S(Gold, Platinum), [Cls.Summon] = S(Gold, Platinum) } },
 			new Tier { // 1: Eater of Worlds, Brain of Cthulhu, Queen Bee
-				Life = 260, Mana = 100, Acc = 3, Potion = ItemID.LesserHealingPotion, Potions = 15, Accessories = PreHmAcc, Ammo = EarlyAmmo,
+				Life = 260, Mana = 100, Acc = 3, Potion = ItemID.HealingPotion, Potions = 15, Accessories = PreHmAcc, Ammo = EarlyAmmo,
 				Weapons = new() {
-					[Cls.Melee] = A(ItemID.PlatinumBroadsword, ItemID.Starfury, ItemID.EnchantedBoomerang, ItemID.BladeofGrass, ItemID.Trimarang),
-					[Cls.Ranged] = A(ItemID.Minishark, ItemID.Musket, ItemID.TheUndertaker, ItemID.PlatinumBow),
-					[Cls.Magic] = A(ItemID.Vilethorn, ItemID.MagicMissile, ItemID.CrimsonRod, ItemID.RubyStaff, ItemID.DiamondStaff),
+					[Cls.Melee] = A(ItemID.Starfury, ItemID.BladeofGrass, ItemID.Trimarang),
+					[Cls.Ranged] = A(ItemID.Minishark, ItemID.Musket, ItemID.TheUndertaker),
+					[Cls.Magic] = A(ItemID.Vilethorn, ItemID.MagicMissile, ItemID.CrimsonRod, ItemID.DiamondStaff),
 					[Cls.Summon] = A(ItemID.SlimeStaff, ItemID.BabyBirdStaff, ItemID.VampireFrogStaff) },
 				Armor = new() { [Cls.Melee] = S(Gold, Platinum, Fossil), [Cls.Ranged] = S(Gold, Platinum, Fossil),
 					[Cls.Magic] = S(Gold, Platinum, Jungle), [Cls.Summon] = S(Gold, Platinum, Fossil) } },
@@ -107,58 +107,58 @@ namespace BossFall
 				Life = 300, Mana = 120, Acc = 3, Potion = ItemID.HealingPotion, Potions = 10, Accessories = PreHmAcc, Ammo = EarlyAmmo,
 				Weapons = new() {
 					[Cls.Melee] = A(ItemID.LightsBane, ItemID.BloodButcherer, ItemID.Starfury, ItemID.BladeofGrass, ItemID.TheRottedFork, ItemID.BallOHurt),
-					[Cls.Ranged] = A(ItemID.Minishark, ItemID.TheUndertaker, ItemID.Musket, ItemID.BeesKnees, ItemID.DemonBow),
-					[Cls.Magic] = A(ItemID.Vilethorn, ItemID.MagicMissile, ItemID.CrimsonRod, ItemID.AquaScepter, ItemID.BeeGun, ItemID.SpaceGun),
-					[Cls.Summon] = A(ItemID.HornetStaff, ItemID.VampireFrogStaff, ItemID.SlimeStaff) },
+					[Cls.Ranged] = A(ItemID.Minishark, ItemID.Musket, ItemID.BeesKnees, ItemID.DemonBow),
+					[Cls.Magic] = A(ItemID.Vilethorn, ItemID.MagicMissile, ItemID.CrimsonRod, ItemID.AquaScepter, ItemID.BeeGun),
+					[Cls.Summon] = A(ItemID.HornetStaff, ItemID.VampireFrogStaff) },
 				Armor = new() { [Cls.Melee] = S(Shadow, Crimson, Meteor), [Cls.Ranged] = S(Shadow, Crimson, Fossil),
 					[Cls.Magic] = S(Jungle, Meteor), [Cls.Summon] = S(Bee, Fossil) } },
 			new Tier { // 3: Wall of Flesh
 				Life = 400, Mana = 160, Acc = 4, Potion = ItemID.HealingPotion, Potions = 15, Accessories = PreHmAcc, Ammo = EarlyAmmo,
 				Weapons = new() {
-					[Cls.Melee] = A(ItemID.NightsEdge, ItemID.Muramasa, ItemID.FieryGreatsword, ItemID.BlueMoon, ItemID.Sunfury),
-					[Cls.Ranged] = A(ItemID.PhoenixBlaster, ItemID.MoltenFury, ItemID.Minishark, ItemID.Boomstick, ItemID.BeesKnees),
-					[Cls.Magic] = A(ItemID.WaterBolt, ItemID.Flamelash, ItemID.DemonScythe, ItemID.BookofSkulls, ItemID.BeeGun),
+					[Cls.Melee] = A(ItemID.NightsEdge, ItemID.Muramasa, ItemID.FieryGreatsword, ItemID.Sunfury),
+					[Cls.Ranged] = A(ItemID.PhoenixBlaster, ItemID.MoltenFury, ItemID.Minishark, ItemID.BeesKnees),
+					[Cls.Magic] = A(ItemID.WaterBolt, ItemID.Flamelash, ItemID.DemonScythe, ItemID.BeeGun),
 					[Cls.Summon] = A(ItemID.ImpStaff, ItemID.HornetStaff) },
-				Armor = new() { [Cls.Melee] = S(Molten, Shadow, Crimson), [Cls.Ranged] = S(Necro, Molten),
+				Armor = new() { [Cls.Melee] = S(Molten), [Cls.Ranged] = S(Necro, Molten),
 					[Cls.Magic] = S(Jungle, Meteor), [Cls.Summon] = S(Bee) } },
 			new Tier { // 4: mechanical bosses
 				Life = 400, Mana = 200, Acc = 4, Potion = ItemID.GreaterHealingPotion, Potions = 15, Accessories = HmAcc, Ammo = HmAmmo,
 				Wings = A(ItemID.AngelWings, ItemID.DemonWings, ItemID.FairyWings),
 				Weapons = new() {
-					[Cls.Melee] = A(ItemID.CobaltSword, ItemID.PalladiumSword, ItemID.MythrilSword, ItemID.OrichalcumSword, ItemID.AdamantiteSword, ItemID.TitaniumSword, ItemID.Cutlass, ItemID.DaoofPow),
-					[Cls.Ranged] = A(ItemID.ClockworkAssaultRifle, ItemID.DartRifle, ItemID.Uzi, ItemID.OnyxBlaster, ItemID.AdamantiteRepeater, ItemID.Shotgun),
-					[Cls.Magic] = A(ItemID.CrystalStorm, ItemID.CursedFlames, ItemID.GoldenShower, ItemID.SkyFracture, ItemID.MeteorStaff, ItemID.FrostStaff),
+					[Cls.Melee] = A(ItemID.MythrilSword, ItemID.OrichalcumSword, ItemID.AdamantiteSword, ItemID.TitaniumSword, ItemID.DaoofPow),
+					[Cls.Ranged] = A(ItemID.ClockworkAssaultRifle, ItemID.DartRifle, ItemID.OnyxBlaster, ItemID.AdamantiteRepeater, ItemID.Shotgun),
+					[Cls.Magic] = A(ItemID.CrystalStorm, ItemID.CursedFlames, ItemID.GoldenShower, ItemID.MeteorStaff, ItemID.FrostStaff),
 					[Cls.Summon] = A(ItemID.SpiderStaff, ItemID.PirateStaff, ItemID.SanguineStaff) },
-				Armor = new() { [Cls.Melee] = S(Cobalt, Palladium, Mythril, Orichalcum, Adamantite, Titanium),
-					[Cls.Ranged] = S(AdamantiteRanged, Cobalt, Palladium, Titanium), [Cls.Magic] = S(MythrilMage, AdamantiteMage), [Cls.Summon] = S(Spider) } },
+				Armor = new() { [Cls.Melee] = S(Mythril, Orichalcum, Adamantite, Titanium),
+					[Cls.Ranged] = S(AdamantiteRanged, Titanium), [Cls.Magic] = S(MythrilMage, AdamantiteMage), [Cls.Summon] = S(Spider) } },
 			new Tier { // 5: Plantera
 				Life = 460, Mana = 200, Acc = 5, Potion = ItemID.GreaterHealingPotion, Potions = 15, Accessories = HmAcc, Ammo = HmAmmo,
 				Wings = A(ItemID.AngelWings, ItemID.DemonWings, ItemID.FlameWings, ItemID.FrozenWings, ItemID.ButterflyWings),
 				Weapons = new() {
-					[Cls.Melee] = A(ItemID.Excalibur, ItemID.TrueNightsEdge, ItemID.TrueExcalibur, ItemID.DeathSickle, ItemID.Gungnir, ItemID.ChlorophyteSaber, ItemID.ChlorophytePartisan),
-					[Cls.Ranged] = A(ItemID.Megashark, ItemID.HallowedRepeater, ItemID.ChlorophyteShotbow, ItemID.ClockworkAssaultRifle),
-					[Cls.Magic] = A(ItemID.RainbowRod, ItemID.MagicalHarp, ItemID.NimbusRod, ItemID.CursedFlames, ItemID.GoldenShower),
-					[Cls.Summon] = A(ItemID.OpticStaff, ItemID.SanguineStaff, ItemID.SpiderStaff) },
+					[Cls.Melee] = A(ItemID.Excalibur, ItemID.TrueNightsEdge, ItemID.TrueExcalibur, ItemID.DeathSickle, ItemID.Gungnir, ItemID.ChlorophytePartisan),
+					[Cls.Ranged] = A(ItemID.Megashark, ItemID.HallowedRepeater, ItemID.ChlorophyteShotbow),
+					[Cls.Magic] = A(ItemID.RainbowRod, ItemID.MagicalHarp, ItemID.NimbusRod, ItemID.GoldenShower),
+					[Cls.Summon] = A(ItemID.OpticStaff, ItemID.SanguineStaff) },
 				Armor = new() { [Cls.Melee] = S(Hallowed, Chlorophyte, Frost), [Cls.Ranged] = S(HallowedRanged, Frost),
-					[Cls.Magic] = S(HallowedMage, Forbidden), [Cls.Summon] = S(HallowedSummon, Spider) } },
+					[Cls.Magic] = S(HallowedMage, Forbidden), [Cls.Summon] = S(HallowedSummon) } },
 			new Tier { // 6: Golem, Duke Fishron, Empress of Light
 				Life = 500, Mana = 200, Acc = 5, Potion = ItemID.GreaterHealingPotion, Potions = 20, Accessories = LateAcc, Ammo = LateAmmo,
 				Wings = A(ItemID.BatWings, ItemID.SpookyWings, ItemID.TatteredFairyWings, ItemID.FrozenWings, ItemID.BeeWings),
 				Weapons = new() {
-					[Cls.Melee] = A(ItemID.TheHorsemansBlade, ItemID.Keybrand, ItemID.PaladinsHammer, ItemID.Seedler, ItemID.TerraBlade, ItemID.ChlorophyteClaymore),
-					[Cls.Ranged] = A(ItemID.VenusMagnum, ItemID.SniperRifle, ItemID.TacticalShotgun, ItemID.Stynger, ItemID.Megashark, ItemID.ChlorophyteShotbow),
-					[Cls.Magic] = A(ItemID.ShadowbeamStaff, ItemID.SpectreStaff, ItemID.InfernoFork, ItemID.BatScepter, ItemID.LeafBlower, ItemID.MagnetSphere),
-					[Cls.Summon] = A(ItemID.RavenStaff, ItemID.StaffoftheFrostHydra, ItemID.DeadlySphereStaff, ItemID.PygmyStaff) },
+					[Cls.Melee] = A(ItemID.TheHorsemansBlade, ItemID.Keybrand, ItemID.PaladinsHammer, ItemID.Seedler, ItemID.TerraBlade),
+					[Cls.Ranged] = A(ItemID.VenusMagnum, ItemID.SniperRifle, ItemID.TacticalShotgun, ItemID.Stynger),
+					[Cls.Magic] = A(ItemID.ShadowbeamStaff, ItemID.SpectreStaff, ItemID.InfernoFork, ItemID.BatScepter, ItemID.MagnetSphere),
+					[Cls.Summon] = A(ItemID.RavenStaff, ItemID.StaffoftheFrostHydra, ItemID.DeadlySphereStaff) },
 				Armor = new() { [Cls.Melee] = S(Turtle, Chlorophyte), [Cls.Ranged] = S(Shroomite, Chlorophyte),
 					[Cls.Magic] = S(Spectre), [Cls.Summon] = S(Spooky, Tiki) } },
 			new Tier { // 7: Lunatic Cultist
 				Life = 500, Mana = 200, Acc = 5, Potion = ItemID.GreaterHealingPotion, Potions = 20, Accessories = LateAcc, Ammo = LateAmmo,
 				Wings = A(ItemID.BeetleWings, ItemID.SpookyWings, ItemID.TatteredFairyWings, ItemID.FishronWings, ItemID.SteampunkWings),
 				Weapons = new() {
-					[Cls.Melee] = A(ItemID.TerraBlade, ItemID.InfluxWaver, ItemID.TheEyeOfCthulhu, ItemID.PossessedHatchet, ItemID.Flairon),
-					[Cls.Ranged] = A(ItemID.ChainGun, ItemID.Xenopopper, ItemID.Tsunami, ItemID.ElectrosphereLauncher, ItemID.VenusMagnum),
-					[Cls.Magic] = A(ItemID.LaserMachinegun, ItemID.ChargedBlasterCannon, ItemID.RazorbladeTyphoon, ItemID.BlizzardStaff, ItemID.SpectreStaff),
-					[Cls.Summon] = A(ItemID.XenoStaff, ItemID.TempestStaff, ItemID.StaffoftheFrostHydra, ItemID.RavenStaff) },
+					[Cls.Melee] = A(ItemID.TerraBlade, ItemID.InfluxWaver, ItemID.TheEyeOfCthulhu, ItemID.Flairon),
+					[Cls.Ranged] = A(ItemID.ChainGun, ItemID.Xenopopper, ItemID.Tsunami, ItemID.ElectrosphereLauncher),
+					[Cls.Magic] = A(ItemID.LaserMachinegun, ItemID.ChargedBlasterCannon, ItemID.RazorbladeTyphoon, ItemID.BlizzardStaff),
+					[Cls.Summon] = A(ItemID.XenoStaff, ItemID.TempestStaff, ItemID.StaffoftheFrostHydra) },
 				Armor = new() { [Cls.Melee] = S(Beetle, Turtle), [Cls.Ranged] = S(Shroomite),
 					[Cls.Magic] = S(Spectre), [Cls.Summon] = S(Spooky, Tiki) } },
 			new Tier { // 8: Moon Lord
@@ -190,9 +190,14 @@ namespace BossFall
 			var it = new Item();
 			it.SetDefaults(type);
 			it.stack = stack;
-			if (prefix) it.Prefix(-1); // random modifier, like a real drop
+			// random modifier, never a bad one (those lower the price)
+			for (int i = 0; prefix && i < 30; i++) { it.SetDefaults(type); int plain = it.value; it.Prefix(-1); if (it.value > plain) break; }
 			return it;
 		}
+
+		// Every build has a double jump, in the extra accessory slot of Expert when the others are taken (user's rule).
+		static readonly int[] EarlyJump = A(ItemID.CloudinaBottle, ItemID.BlizzardinaBottle, ItemID.SandstorminaBottle);
+		static readonly int[] LateJump = A(ItemID.CloudinaBalloon, ItemID.BlizzardinaBalloon, ItemID.SandstorminaBalloon);
 
 		public static void Give(Player p, Fight f, UnifiedRandom rand)
 		{
@@ -221,6 +226,9 @@ namespace BossFall
 			p.inventory[slot++] = Make(ItemID.IronskinPotion, 3);
 			p.inventory[slot++] = Make(ItemID.RegenerationPotion, 3);
 			p.inventory[slot++] = Make(ItemID.SwiftnessPotion, 3);
+			p.inventory[slot++] = Make(ItemID.EndurancePotion, 3);
+			p.inventory[slot++] = Make(ItemID.WrathPotion, 3);
+			if (f.Stage >= 4) p.inventory[slot++] = Make(ItemID.LifeforcePotion, 3);
 			if (f.Place == Place.Underworld) p.inventory[slot++] = Make(ItemID.ObsidianSkinPotion, 3);
 
 			var set = t.Armor[cls][rand.Next(t.Armor[cls].Length)];
@@ -229,13 +237,17 @@ namespace BossFall
 			// Every build: Shield of Cthulhu and at least Hermes Boots (Frostspark late) (user's rule). Then class accessories, then any.
 			p.armor[acc++] = Make(ItemID.EoCShield, 1, true);
 			int boots = f.Stage >= 6 ? ItemID.FrostsparkBoots : ItemID.HermesBoots;
-			used.UnionWith(new int[] { ItemID.HermesBoots, ItemID.FrostsparkBoots, ItemID.EoCShield, ItemID.CobaltShield, ItemID.AnkhShield });
+			used.UnionWith(new int[] { ItemID.HermesBoots, ItemID.FrostsparkBoots, ItemID.EoCShield, ItemID.CobaltShield, ItemID.AnkhShield, ItemID.CloudinaBottle });
 			p.armor[acc++] = Make(boots, 1, true);
 			int end = System.Math.Min(8, acc + t.Acc); // the tier's accessory count on top of shield and boots
 			if (t.Wings.Length > 0 && acc < end) p.armor[acc++] = Make(Pick(t.Wings), 1, true);
 			var mine = ClassAcc[ClassAccBand(f.Stage)][cls];
 			for (int i = 0; i < 2 && acc < end; i++) p.armor[acc++] = Make(Pick(mine), 1, true);
 			while (acc < end && t.Accessories.Any(i => !used.Contains(i))) p.armor[acc++] = Make(Pick(t.Accessories), 1, true);
+
+			var jump = f.Stage >= 4 ? LateJump : EarlyJump;
+			p.extraAccessory = acc == 8;
+			p.armor[acc++] = Make(jump[rand.Next(jump.Length)], 1, true);
 
 			// Max life / mana are rebuilt every tick from the crystals and fruits "eaten".
 			p.ConsumedLifeCrystals = (System.Math.Min(t.Life, 400) - 100) / 20;
@@ -245,7 +257,7 @@ namespace BossFall
 			p.statManaMax = t.Mana; p.statMana = t.Mana;
 			// miscEquips[4] is the grappling hook slot.
 			p.miscEquips[4] = rand.NextBool(2) ? Make(Hooks[f.Stage][rand.Next(Hooks[f.Stage].Length)]) : new Item();
-			BossFall.Log($"gear: {cls}, {weapons} weapons {string.Join(",", p.inventory.Take(weapons).Select(i => i.type))}, mana {needsMana}, armor {set[0]}, acc {string.Join(",", p.armor.Skip(3).Take(5).Select(i => i.type))}, life {t.Life}, hook {p.miscEquips[4].type}");
+			BossFall.Log($"gear: {cls}, {weapons} weapons {string.Join(",", p.inventory.Take(weapons).Select(i => i.type))}, mana {needsMana}, armor {set[0]}, acc {string.Join(",", p.armor.Skip(3).Take(6).Select(i => i.type))}, life {t.Life}, hook {p.miscEquips[4].type}");
 		}
 	}
 }

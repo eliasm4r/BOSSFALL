@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { prepareBoss, bossResult, exeOf, setupStatus, setupInstall, syncKeys } = require('../src/prep.js');
+const { prepareBoss, bossResult, exeOf, setupStatus, setupInstall, setupCheck, syncKeys } = require('../src/prep.js');
 const { findInstallDir } = require('../src/steam.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bf-'));
@@ -263,6 +263,11 @@ test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the
   fs.writeFileSync(path.join(game, 'MonsterHunterWorld.exe'), '');
   const ctx = { ...pc(), modsSrc, gameDir: () => game };
   assert.ok(prepareBoss(ctx, '582010', 'Fatalis').inGame);
+  // Iceborne without the HD texture pack (960781, once taken for Iceborne): nothing is missing
+  const lib = tmp(), world = path.join(lib, 'steamapps', 'common', 'Monster Hunter World');
+  fs.mkdirSync(world, { recursive: true }); fs.writeFileSync(path.join(world, 'MonsterHunterWorld.exe'), '');
+  fs.writeFileSync(path.join(lib, 'steamapps', 'appmanifest_582010.acf'), '"582011"');
+  assert.deepStrictEqual(setupCheck({ ...ctx, gameDir: () => world }, [{ appid: '582010', name: 'MHW' }]), []);
   const choices = drawGear(ctx, '582010', 'Fatalis', 9);
   assert.strictEqual(new Set(choices.map(c => c.weapon.name)).size, 3);
   pickGear(ctx, '582010', 'Fatalis', 1);
@@ -324,6 +329,7 @@ test('Nightreign: every Nightfarer gets weapons of their kind, a fresh .bf2 copy
     assert.strictEqual(w.length, Object.keys(h.hands).length);
     assert.strictEqual(new Set(w.map(m => m[2])).size, w.length, 'same weapon twice');
     for (const [, slot, id] of w) assert.ok(h.hands[slot].includes(Math.floor(id / 1e6)), `${h.en} ${id}`);
+    assert.ok(w.some(m => NR.legendary.includes(+m[2])), `${h.en}: no legendary weapon`);
   } });
   assert.strictEqual(nrRequest('Not a boss', 0), null);
 
@@ -412,7 +418,8 @@ test('Sekiro: every boss has its own reflection, three different tools; the real
   const save = path.join(ctx.appData, 'Sekiro', '1234');
   fs.mkdirSync(save, { recursive: true });
   fs.writeFileSync(path.join(save, 'S0000.sl2'), 'REAL');
-  prepareBoss(ctx, '814380', 'Gyoubu Oniwa');
+  const { run } = prepareBoss(ctx, '814380', 'Gyoubu Oniwa');
+  assert.deepStrictEqual([run.file, run.env.SteamAppId], [path.join(game, 'sekiro.exe'), '814380']); // not through Steam, which asks "game or artbook?"
   assert.strictEqual(fs.readFileSync(path.join(save, 'S0000.sl2'), 'utf8'), 'REAL');
   assert.strictEqual(fs.readFileSync(path.join(save, 'S0000.bf2'), 'utf8'), 'REAL');
   const req = () => fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8');

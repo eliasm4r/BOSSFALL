@@ -6,7 +6,7 @@ local json = require("json")
 
 -- stage: debug-console "stage" argument. n: items (any pool, any quality),
 -- hearts: extra heart containers, sub: boss room subtype (BossType) when the floor has several boss rooms.
--- Item counts picked with the players: 8 at Mom, 18 at Delirium, the rest in between.
+-- Item counts picked with the players: 8 at Mom, 24 at Delirium, the rest in between.
 local BOSSES = {
   ["Mom"]          = { stage = "6",   n = 8, hearts = 2 },
   ["Mom's Heart"]  = { stage = "8",   n = 10, hearts = 3 },
@@ -16,10 +16,10 @@ local BOSSES = {
   ["???"]          = { stage = "11a", n = 15, hearts = 5, notSub = 55 },
   ["The Lamb"]     = { stage = "11",  n = 15, hearts = 5, notSub = 55 },
   ["Mega Satan"]   = { stage = "11",  n = 16, hearts = 5, sub = 55 },
-  ["Delirium"]     = { stage = "12",  n = 18, hearts = 6, sub = 70 },
+  ["Delirium"]     = { stage = "12",  n = 24, hearts = 6, sub = 70 },
   ["Mother"]       = { stage = "8c",  n = 14, hearts = 5 },
-  -- shortcut: the Beast arena is reached through Home's story sequence, so we stop at the start of Home.
-  ["The Beast"]    = { stage = "13",  n = 18, hearts = 6, noRoom = true, beast = true },
+  -- Straight into the arena, past Dogma: the two commands of the game's own "macro beast".
+  ["The Beast"]    = { stage = "13",  n = 18, hearts = 6, go = "x.itemdungeon.666", beast = true },
   ["Ultra Greed"]  = { stage = "7",   n = 12, hearts = 4, greed = true },
 }
 
@@ -90,6 +90,12 @@ mod:AddCallback(ModCallbacks.MC_POST_ENTITY_KILL, function(_, e)
   if active and active.beast and e.Variant == 0 then won() end
 end, EntityType.ENTITY_BEAST)
 
+-- The four horsemen (Famine, Pestilence, War, Death) come before the Beast: each dies as soon as it can be hit.
+local HORSEMEN = { [10] = true, [20] = true, [30] = true, [40] = true }
+mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, e)
+  if active and active.beast and HORSEMEN[e.Variant] and not e:IsDead() and e:IsVulnerableEnemy() then e:Kill() end
+end, EntityType.ENTITY_BEAST)
+
 mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
   -- A new run while a fight is on = the fight is lost. Instant-respawn mods (Return by Death) "restart" on death
   -- before any game over fires; a manual restart is a give-up. Return: the report must stay in the data file.
@@ -124,6 +130,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
   p:AddHearts(24)
   p:AddCoins(15); p:AddBombs(5); p:AddKeys(3)
   if req.boss == "Mega Satan" then p:AddCollectible(CollectibleType.COLLECTIBLE_KEY_PIECE_1); p:AddCollectible(CollectibleType.COLLECTIBLE_KEY_PIECE_2) end
+  if b.beast then p:AddCollectible(CollectibleType.COLLECTIBLE_DOGMA) end -- flight, as after the real Dogma
   msg, msgUntil = "BOSSFALL : " .. req.boss, Isaac.GetFrameCount() + 240
   Isaac.ExecuteCommand("stage " .. b.stage)
   teleportAt = Isaac.GetFrameCount() + 15 -- let the new floor settle before moving rooms
@@ -133,7 +140,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
   if not job or not teleportAt or Isaac.GetFrameCount() < teleportAt then return end
   local b = job
   job, teleportAt = nil, nil
-  if b.noRoom then return end
+  if b.go then Isaac.ExecuteCommand("goto " .. b.go) return end
   local idx = bossRoom(b)
   if idx then Game():StartRoomTransition(idx, Direction.NO_DIRECTION, RoomTransitionAnim.TELEPORT) end
 end)

@@ -6,15 +6,18 @@
 //   weapon <id> <qty> <lvl>  candidate weapons: the first 2 whose stat requirements the character meets
 //   item <id> <qty> <lvl>    items to give (weapons: lvl on the +25 scale, somber weapons converted)
 //   warp <grace id>          site of grace to travel to, in front of the boss
+//   door <map> <x> <y> <z>  where to stand after the travel (coordinates of the map files): in front of the boss's fog door
 //   done <flag id>           the boss "defeated" flag: set => {"done": boss}
 //   boss <name>              boss name, echoed in result.json
 //   autotest <win|lose>      self-test: sets the boss "defeated" flag / the player's HP to 0 after the travel
 // Saves: the game is pointed to ER0000.bf2 instead of ER0000.sl2 (the app makes that copy before launch),
 // so the player's real save is never written. Log: bossfall.log next to the DLL.
 #include <windows.h>
+#pragma comment(lib, "user32.lib")
 #include "../../shared/no_achievements.h"
 #include <cstdint>
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -175,7 +178,7 @@ static void (*GetWeaponParam)(void* out, int id, int, int);
 // Somber weapons (no +25 path) go up to +10: same conversion as the game's own upgrade scale.
 static int WeaponLevel(int id, int lvl) {
 	if (!GetWeaponParam) return 0;
-	uint8_t out[0x20] = {};
+	alignas(16) uint8_t out[0x100] = {};
 	GetWeaponParam(out, id, 0, 0);
 	auto row = Rd<uint8_t*>(out, 8);
 	if (!row) return 0;
@@ -188,7 +191,7 @@ static int WeaponLevel(int id, int lvl) {
 static int Give(int id, int qty, int lvl) {
 	auto mim = Get("MapItemMan");
 	if (!ItemGive || !mim) return 0;
-	alignas(16) uint8_t out[0x100] = {};
+	alignas(16) uint8_t out[0x1000] = {}; // the game writes its report here: too small, it broke the stack and the mod crashed at the end of the fight
 	GiveList list = {};
 	list.count = 1;
 	bool weapon = (uint32_t)id < 0x10000000;
@@ -198,13 +201,14 @@ static int Give(int id, int qty, int lvl) {
 	return full;
 }
 
-// Equipping, as the TGA table's equipItem does: ChangeEquipment(EquipGameData, slot, &itemId, inventory index + tail, 1, 1, 0).
+// Equipping, as the TGA table's equipItem does: ChangeEquipment(EquipGameData, slot, &handle, inventory index + tail, 1, 1, 0).
+// The handle is the bag slot's, not the item id: half of the weapon ids look like a valid handle, and the game then crashed.
 // Slots: 1 / 3 right hand 1 and 2, 12-15 head / chest / arms / legs, 17-20 talismans.
 static uint8_t** g_gameDataMan; // GameDataMan is not among the named singletons: found by code pattern (TGA table)
-static int (*EquipGear)(void* equipGameData, int slot, int* item, int idx, int a, int b, int c);
+static int (*EquipGear)(void* equipGameData, int slot, uint32_t* handle, int idx, int a, int b, int c);
 // A wrong address for this game version must not take the game down: the fault is caught, the item stays in the bag.
-static bool SafeEquip(void* egd, int slot, int* item, int idx) {
-	__try { EquipGear(egd, slot, item, idx, 1, 1, 0); return true; }
+static bool SafeEquip(void* egd, int slot, uint32_t* handle, int idx) {
+	__try { EquipGear(egd, slot, handle, idx, 1, 1, 0); return true; }
 	__except (EXCEPTION_EXECUTE_HANDLER) { Log("equip slot %d: crashed (code %08lx)", slot, GetExceptionCode()); return false; }
 }
 // Stat requirements (EquipParamWeapon properStrength.. at 0xF2-0xF5, properLuck 0x195) against the character's
@@ -212,7 +216,7 @@ static bool SafeEquip(void* egd, int slot, int* item, int idx) {
 static int Shortfall(int id) {
 	auto pgd = g_gameDataMan ? Rd<uint8_t*>(*g_gameDataMan, 0x8) : nullptr;
 	if (!GetWeaponParam || !pgd) return 0;
-	uint8_t out[0x20] = {};
+	alignas(16) uint8_t out[0x100] = {};
 	GetWeaponParam(out, id, 0, 0);
 	auto row = Rd<uint8_t*>(out, 8);
 	if (!row) return 0;
@@ -285,11 +289,41 @@ static std::vector<BagSlot> Bag() {
 	for (int i = 0; list && i < 2688; i++) v.push_back({ Rd<uint32_t>(list, i * 0x18), Rd<int32_t>(list, i * 0x18 + 4) });
 	return v;
 }
-static bool Equip(int id, int idx, int slot) {
+// The flasks as the boss deserves them: in the bag (a new character has none), filled with the charges just allotted (the bag
+// otherwise keeps the save's own number), and in the quick items. Layout: PlayerGameData + 0x538 = EquipItemData (10 quick slots
+// { handle, index } at + 8, item ids at + 0x90 -> [22], selected slot at + 0xA0); goods: handle 0xB0000000 | id, item 0x40000000 | id.
+static void HaveFlasks(int lv) {
+	auto pgd = g_gameDataMan ? Rd<uint8_t*>(*g_gameDataMan, 0x8) : nullptr;
+	if (!pgd) return;
+	for (int n = 0; n < 2; n++) {
+		const int base = 0x40000000 | (n ? 1050 : 1000), want = (std::max)(1, (int)Rd<uint8_t>(pgd, 0x101 + n));
+		int at = -1;
+		auto find = [&] { auto bag = Bag(); for (int i = 0; at < 0 && i < (int)bag.size(); i++) if (bag[i].handle && bag[i].id >= base && bag[i].id < base + 26) at = i; };
+		find();
+		const bool had = at >= 0;
+		if (!had) { Give(base + 1 + lv * 2, want, 0); Sleep(300); find(); }
+		if (at < 0) { Log("%s flask: could not be given", n ? "blue" : "red"); continue; }
+		auto entry = Rd<uint8_t*>(Rd<uint8_t*>(pgd, 0x5D0), 0x10) + at * 0x18;
+		const int was = *(int*)(entry + 8), index = at + Rd<int32_t>(pgd, 0x408 + 0x1C);
+		*(int*)(entry + 8) = want;
+		struct Quick { uint32_t handle; int32_t index; } *quick = (Quick*)(pgd + 0x540);
+		int slot = -1;
+		for (int i = 0; slot < 0 && i < 10; i++) if (quick[i].handle && quick[i].index == index) slot = i;
+		const bool there = slot >= 0;
+		for (int i = 0; slot < 0 && i < 10; i++) if (!quick[i].handle || quick[i].index < 0) slot = i;
+		if (slot < 0) slot = n;
+		if (!there) {
+			quick[slot] = { *(uint32_t*)entry, index };
+			if (auto ids = Rd<int*>(pgd, 0x5C8)) ids[22 + slot] = *(int*)(entry + 4);
+			if (!n) *(int*)(pgd + 0x5D8) = slot;
+		}
+		Log("%s flask %d: %s, %d -> %d charges, quick item %d%s", n ? "blue" : "red", *(int*)(entry + 4) & 0xFFFFFF, had ? "in the bag" : "NONE, given", was, want, slot, there ? "" : " (added)");
+	}
+}
+static bool Equip(uint32_t handle, int idx, int slot) {
 	auto pgd = g_gameDataMan ? Rd<uint8_t*>(*g_gameDataMan, 0x8) : nullptr;
 	if (!EquipGear || !pgd) return false;
-	int item = id;
-	return SafeEquip(pgd + 0x2B0, slot, &item, idx + Rd<int32_t>(pgd, 0x408 + 0x1C));
+	return SafeEquip(pgd + 0x2B0, slot, &handle, idx + Rd<int32_t>(pgd, 0x408 + 0x1C));
 }
 static int SlotFor(int id, int& weapons, int& talismans) {
 	uint32_t type = (uint32_t)id >> 28;
@@ -322,9 +356,33 @@ static int PlayerHp() {
 	return Rd<int32_t>(data, 0x138);
 }
 
+// Puts the player at a place given in map file coordinates. The character knows its own (0x6C0, map id at 0x6D0); its physics
+// (modules + 0x68, position at 0x70) uses another origin, WHICH THE GAME MOVES once the player is far: always step by the difference
+// read just now, never back to a kept position (that ended 25 km away). Repeated for 4 s: the ground there may still load.
+static bool GoTo(uint32_t map, const float* to) {
+	auto p = Player(); auto ph = Rd<uint8_t*>(Rd<uint8_t*>(p, 0x190), 0x68);
+	if (!ph || Rd<uint32_t>(p, 0x6D0) != map) return false;
+	float* at = (float*)(p + 0x6C0), *pos = (float*)(ph + 0x70);
+	auto away = [&] { float f = 0; for (int i = 0; i < 3; i++) f += (to[i] - at[i]) * (to[i] - at[i]); return sqrtf(f); };
+	const float start = away();
+	Log("door: from %.1f %.1f %.1f, %.0f m away", at[0], at[1], at[2], start);
+	if (!(start < 250.f)) return false; // not the place expected: better stay at the grace
+	int moves = 0;
+	for (int n = 0; n < 40; n++) {
+		if (Player() != p || Rd<uint32_t>(p, 0x6D0) != map) return false;
+		const float off = away();
+		if (!(off < 400.f)) { Log("door: lost the player, %.0f m away", off); return false; }
+		if (off > 1.5f) { float q[3]; for (int i = 0; i < 3; i++) q[i] = pos[i] + to[i] - at[i]; memcpy(pos, q, 12); moves++; }
+		Sleep(100);
+	}
+	Sleep(1500);
+	Log("door: %d moves, now %.1f %.1f %.1f, %.1f m from it", moves, at[0], at[1], at[2], away());
+	return Player() == p && away() < 5.f;
+}
+
 // ---------- request / result ----------
 struct Request {
-	long long until = 0; std::string boss, autotest; bool noAch = false; int warp = 0; uint32_t done = 0;
+	long long until = 0; std::string boss, autotest; bool noAch = false; int warp = 0; uint32_t doorMap = 0; float door[3] = {}; uint32_t done = 0;
 	std::vector<std::pair<uint32_t, int>> flags;
 	int runeLevel = 0, flaskLv = -1, charges = 0; // character level and flasks for this point of the game (0 / -1: leave)
 	struct It { int id, qty, lvl; }; std::vector<It> items, weapons; // weapons: candidates, the first 2 the character can wield are given
@@ -342,6 +400,7 @@ static bool ReadRequest(Request& r) {
 		else if (k == "noachievements") r.noAch = true;
 		else if (k == "autotest") s >> r.autotest;
 		else if (k == "done") s >> r.done;
+		else if (k == "door") s >> std::hex >> r.doorMap >> std::dec >> r.door[0] >> r.door[1] >> r.door[2];
 		else if (k == "flag") { uint32_t id; int v; s >> id >> v; r.flags.push_back({ id, v }); }
 		else if (k == "char") s >> r.runeLevel >> r.flaskLv >> r.charges;
 		else if (k == "weapon") { std::string id; int q, l; s >> id >> q >> l; r.weapons.push_back({ (int)strtoul(id.c_str(), nullptr, 0), q, l }); }
@@ -390,6 +449,21 @@ static bool HookXInput() {
 	return false;
 }
 
+// Self-test only: the game believes it is in front (else it ignores the pad), and never holds or moves the player's mouse.
+static HWND WINAPI FakeActive() {
+	static HWND own;
+	if (!own) EnumWindows([](HWND h, LPARAM) -> BOOL { DWORD pid; GetWindowThreadProcessId(h, &pid); if (pid != GetCurrentProcessId() || !IsWindowVisible(h)) return TRUE; own = h; return FALSE; }, 0);
+	return own;
+}
+static BOOL WINAPI NoClip(const RECT*) { return TRUE; }
+static BOOL WINAPI NoMove(int, int) { return TRUE; }
+static void Replace(const char* name, void* to) { // for this process only
+	auto fn = (uint8_t*)GetProcAddress(GetModuleHandleA("user32.dll"), name); DWORD old;
+	if (!fn || !VirtualProtect(fn, 12, PAGE_EXECUTE_READWRITE, &old)) return;
+	uint8_t jump[12] = { 0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0 }; memcpy(jump + 2, &to, 8);
+	memcpy(fn, jump, 12); VirtualProtect(fn, 12, old, &old);
+}
+
 static DWORD WINAPI Main(void*) {
 	Request req;
 	if (!g_redirected) { Log("save not redirected: nothing is changed"); return 0; }
@@ -398,6 +472,7 @@ static DWORD WINAPI Main(void*) {
 
 	// Wait for the game to unpack its code, then find what we need.
 	for (int i = 0; i < 600 && g_singletons.empty(); i++) { Sleep(500); FindSingletons(); }
+	if (!req.autotest.empty()) { Replace("ClipCursor", NoClip); Replace("SetCursorPos", NoMove); for (auto n : { "GetForegroundWindow", "GetActiveWindow", "GetFocus" }) Replace(n, FakeActive); }
 	if (!req.autotest.empty()) { g_autoKeys = HookXInput(); Log("autotest pad: %s", g_autoKeys ? "hooked" : "XInput import not found"); }
 	ItemGive = (decltype(ItemGive))(ScanOne("8B 02 83 F8 0A") - 0x52);
 	GetWeaponParam = (decltype(GetWeaponParam))(ScanOne("8B EA 48 8B F1 33 DB 41 83 CE FF 85 D2") - 0x22);
@@ -429,10 +504,11 @@ static DWORD WINAPI Main(void*) {
 	Log("flags set %d/%zu", set, req.flags.size());
 	int given = 0;
 	// What really arrived: the bag before and after each gift (a weapon may be refused at its level: then +0).
-	struct Got { int id, idx; };
+	struct Got { int id, idx; uint32_t handle; };
 	std::vector<Got> got;
 	SetLevel(req.runeLevel);
 	SetFlasks(req.flaskLv, req.charges);
+	if (req.flaskLv >= 0) HaveFlasks((std::min)(req.flaskLv, 12));
 	// Weapons the character can wield (user: unusable ones were given); if fewer than 2 fit, the closest ones.
 	if (!req.weapons.empty()) {
 		std::vector<std::pair<int, Request::It>> ranked;
@@ -449,24 +525,29 @@ static DWORD WINAPI Main(void*) {
 			Sleep(300); auto after = Bag();
 			for (size_t i = 0; i < after.size() && i < before.size(); i++)
 				if (after[i] != before[i] && (weapon ? after[i].id >= 0 && after[i].id / 100 == it.id / 100 : after[i].id == full)) {
-					got.push_back({ after[i].id, (int)i }); return true;
+					got.push_back({ after[i].id, (int)i, after[i].handle }); return true;
 				}
 			return false;
 		};
 		bool ok = arrived();
 		if (!ok && weapon) { Log("weapon %x refused, trying +0", full); Give(it.id, it.qty, 0); ok = arrived(); }
 		Log("give %x -> %s", full, ok ? "ok" : "NOTHING ARRIVED");
-		if (ok) Log("  in bag slot %d as %x", got.back().idx, got.back().id);
+		if (ok) Log("  in bag slot %d as %x, handle %08x", got.back().idx, got.back().id, got.back().handle);
 		given += ok;
 	}
 	Log("items given %d/%zu", given, req.items.size());
 	int equipped = 0, weapons = 0, talismans = 0;
-	for (auto& g : got) { int slot = SlotFor(g.id, weapons, talismans); if (slot >= 0 && Equip(g.id, g.idx, slot)) equipped++; else Log("not equipped: %x", g.id); Sleep(100); }
+	for (auto& g : got) { int slot = SlotFor(g.id, weapons, talismans); if (slot >= 0 && Equip(g.handle, g.idx, slot)) equipped++; else Log("not equipped: %x", g.id); Sleep(100); }
 	Log("equipped %d/%zu", equipped, got.size());
 	if (req.warp) Log("warp %d: %s", req.warp, Warp(req.warp) ? "ok" : "FAILED");
 
 	// Fight: the boss "defeated" flag means a win, the player at 0 HP after the travel a loss.
 	Sleep(15000); // loading screen after the travel
+	if (req.doorMap) {
+		bool ok = false;
+		for (int i = 0; i < 120 && !(ok = PlayerHp() > 0 && GoTo(req.doorMap, req.door)); i++) Sleep(500); // a slow PC may still be loading
+		Log("at the door: %s", ok ? "ok" : "FAILED");
+	}
 	Log("after travel, hp %d", PlayerHp());
 	if (req.autotest == "win") SetFlag(req.done, true);
 	if (req.autotest == "lose") { auto p = Player(); auto m = Rd<uint8_t*>(p, 0x190); auto d = Rd<uint8_t*>(m, 0); if (d) *(int32_t*)(d + 0x138) = 0; }

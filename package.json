@@ -1,7 +1,7 @@
 {
   "name": "bossfall",
   "productName": "BOSSFALL",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Boss-rush race across your game library",
   "main": "main.js",
   "private": true,

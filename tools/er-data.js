@@ -35,8 +35,9 @@ const B = {
   'Sir Gideon Ofnir, the All-Knowing': ['Sir Gideon Ofnir, the All-Knowing [Leyndell, Capital of Ash]', 11052951, 24],
   // The Ashen Capital fight (Godfrey, then Hoarah Loux), not the golden shade of the Royal Capital.
   'Godfrey, First Elden Lord': ['Hoarah Loux, Warrior [Leyndell, Capital of Ash]', 11052950, 24],
-  'Radagon of the Golden Order': ['Elden Beast [Leyndell, Capital of Ash]', 11052950, 25],
-  'Elden Beast': ['Elden Beast [Leyndell, Capital of Ash]', 11052950, 25],
+  // In the arena itself: Radagon shows up once the player is within 20 m of him (27 m from there).
+  'Radagon of the Golden Order': ['Elden Beast [Leyndell, Capital of Ash]', 19002950, 25],
+  'Elden Beast': ['Elden Beast [Leyndell, Capital of Ash]', 19002950, 25],
   'Malenia, Blade of Miquella': ['Malenia, Blade of Miquella [Miquella\'s Haligtree]', 15002950, 25],
   'Rellana, Twin Moon Knight': ['Rellana, Twin Moon Knight [Gravesite Plain]', 2048442950, 25],
   'Messmer the Impaler': ['Messmer the Impaler [Shadow Keep]', 21012954, 25],
@@ -44,12 +45,25 @@ const B = {
   'Bayle the Dread': ['Bayle, the Dread [Jagged Peak]', 2054392950, 25],
   'Promised Consort Radahn': ['Promised Consort Radahn [Enir-Ilim]', 20012956, 25],
 };
+// These graces only exist once the boss is beaten, inside the arena, and the fight starts by walking through the fog door:
+// the player is put 2.5 m in front of it. [map, x, y, z] from the map files (fog wall xx1800, zone behind it xx2800).
+// Not Mohg: arriving at his grace starts his opening scene, and the fight, at once.
+const DOOR = {
+  "Rennala, Queen of the Full Moon": ["0e000000", 92.99, 154.4, -44.85],
+  "Astel, Naturalborn of the Void": ["0c040000", -104.6, -105.79, -245.0],
+  "Morgott, the Omen King": ["0b000000", 3.66, 65.3, -372.19],
+  "Maliketh, the Black Blade": ["0d000000", 132.71, -32.37, 395.49],
+  "Sir Gideon Ofnir, the All-Knowing": ["0b050000", -178.99, 30.31, -386.64],
+  "Godfrey, First Elden Lord": ["0b050000", 3.93, 65.28, -372.11],
+  "Malenia, Blade of Miquella": ["0f000000", 46.12, 54.95, 520.87],
+  "Rellana, Twin Moon Knight": ["3d302c00", -58.31, 427.32, 13.53],
+};
 const bosses = {};
 for (const [name, [key, warp, lvl]] of Object.entries(B)) {
   const flags = set(key);
   // Radagon / Elden Beast come after Godfrey / Hoarah Loux: he stays beaten so the way to them is open.
   const before = /Radagon|Elden Beast/.test(name) ? set('Hoarah Loux, Warrior [Leyndell, Capital of Ash]', true) : [];
-  bosses[name] = { warp, lvl, done: flags[0][0], flags: [...before, ...flags] };
+  bosses[name] = { warp, lvl, done: flags[0][0], flags: [...before, ...flags], ...(DOOR[name] && { door: DOOR[name] }) };
 }
 
 // Items: weapons, full armour sets (pieces x000/x100/x200/x300), talismans.

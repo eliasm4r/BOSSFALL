@@ -202,7 +202,7 @@
         const games = allGames().filter(g => room.selected.includes(g.appid));
         const ids = Object.keys(p).filter(id => p[id].online);
         if (!m.go) { // every PC first says what it lacks (runCheck); the race starts by itself once nobody lacks anything
-          const id = room.checkId = (room.checkId || 0) + 1;
+          const id = Date.now(); // never the same twice: a new room counting from 1 again was taken for a check already answered
           room.check = { id, by: {} };
           setTimeout(() => { // no answer: an older BOSSFALL, or a lost connection
             if (room?.check?.id !== id) return;
@@ -238,6 +238,9 @@
         break;
       case 'lose':
         if (room.race) room.race = Game.fail(room.race, pid);
+        break;
+      case 'reroll':
+        if (room.race) room.race = Game.reroll(room.race, pid, m.i);
         break;
       case 'lobby':
         if (!isHost) return;
@@ -620,7 +623,7 @@
         if (!first && !restart && shown[pid][i] === k) return;
         if (first) return roll(card, everyone, i * 380, mine, g, b.name); // reels stop left to right
         card.classList.add('shake');
-        setTimeout(() => roll(card, everyone, i * 380, mine, g, b.name), 400);
+        setTimeout(() => roll(card, everyone, restart ? i * 380 : 0, mine, g, b.name), 400);
       });
       shown[pid] = pl.slots.map(b => b.appid + ':' + b.name);
       shown[pid].fails = pl.fails;
@@ -712,9 +715,19 @@
   }
 
   /* ---------- events ---------- */
+  // Right click on one of my bosses still to beat: a "Reroll" button, for a fight that bugs. Any click closes it.
+  document.addEventListener('contextmenu', e => {
+    $('#ctx')?.remove();
+    const card = e.target.closest('#me .card:not(.done):not(.rolling)');
+    if (!card || room?.race?.winner) return;
+    e.preventDefault();
+    document.body.insertAdjacentHTML('beforeend', `<button id="ctx" data-act="reroll" data-i="${card.dataset.i}" style="left:${Math.min(e.clientX, innerWidth - 130)}px;top:${Math.min(e.clientY, innerHeight - 60)}px">Reroll</button>`);
+    $('#ctx').focus();
+  });
   document.addEventListener('click', async e => {
     Sfx.unlock();
     const el = e.target.closest('[data-act]');
+    $('#ctx')?.remove();
     if (!el) return;
     const id = el.dataset.id, raw = gameOf(id)?.appid ?? id;
     switch (el.dataset.act) {
@@ -774,6 +787,12 @@
       case 'cardplay': if (el.classList.contains('cur')) launchCurrent(); return;
       case 'win': Sfx.ok(); return act({ a: 'win' });
       case 'lose': return act({ a: 'lose' });
+      case 'reroll': {
+        const p = room?.race?.players[myId], b = p?.slots[+el.dataset.i];
+        if (!b) return;
+        if (!p.avail[b.appid]?.some(n => n !== b.name)) return toast(tr('Pas d\'autre boss disponible dans ce jeu.', 'No other boss available in this game.'));
+        return act({ a: 'reroll', i: +el.dataset.i });
+      }
       case 'lobby': return act({ a: 'lobby' });
     }
   });
@@ -807,6 +826,7 @@
   });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') $('#ctx')?.remove();
     if (e.key === 'Escape' && !$('#modal').hidden) { loadoutPick?.(null); loadoutPick = null; closeModal(); return render(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tile[data-act]')) { e.preventDefault(); e.target.click(); }
     if (e.key === 'Enter' && e.target.id === 'code') join();

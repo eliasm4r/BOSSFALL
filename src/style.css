@@ -349,3 +349,4 @@ span.opt{border-radius:0}
 #update .bar{height:4px}
 #update .bar i{display:block;height:100%;background:var(--red);transform-origin:left;transition:transform .3s}
 @media(prefers-reduced-motion:reduce){.boot i::after{animation:none;width:100%}#update .bar i{transition:none}}
+#ctx{position:fixed;z-index:20;box-shadow:0 8px 24px #000}

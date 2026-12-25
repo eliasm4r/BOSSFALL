@@ -205,6 +205,7 @@ function erRequest(boss, rand = ER_RANDOM, autotest = null) {
   const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `warp ${b.warp}`, `done ${b.done}`];
   if (autotest) lines.push(`autotest ${autotest}`); // self-test only (tools/eldenring-autotest.js)
   for (const [id, v] of b.flags) lines.push(`flag ${id} ${v}`);
+  if (b.door) lines.push(`door ${b.door.join(' ')}`); // the fight starts at the arena's fog door
   // Character level, flask upgrade and charges a player usually has there (weapon level 3 → about RL 30, +25 → RL 140).
   lines.push(`char ${15 + b.lvl * 5} ${Math.min(12, Math.round(b.lvl / 2))} ${Math.min(14, 4 + Math.round(b.lvl / 2.5))}`);
   // 12 candidate weapons in random order: the mod gives the first 2 the character has the stats for.
@@ -396,7 +397,8 @@ const sekiro = {
     const f = path.join(this.dir(ctx), 'BossFall');
     fs.rmSync(path.join(f, 'result.json'), { force: true });
     fs.writeFileSync(path.join(f, 'request.txt'), req + noAch(ctx));
-    return { msg: tr(`Sekiro se lance hors ligne : à « Impossible de se connecter », choisis « Annuler », puis « Continuer ». Tu arrives devant ${boss}, avec la vie, l'attaque et la gourde qu'il faut, une technique et trois outils au hasard. Ta vraie sauvegarde n'est pas touchée.`, `Sekiro is starting offline: at “Unable to connect”, pick “Cancel”, then “Continue”. You arrive in front of ${boss}, with the right health, attack and gourd, a random combat art and three random tools. Your real save is not touched.`) };
+    // Started directly: Steam asks "game or artbook?" in a window that stays behind BOSSFALL, and ignores every other click meanwhile.
+    return { run: { file: path.join(this.dir(ctx), 'sekiro.exe'), args: [], window: true, env: { SteamAppId: '814380' } }, msg: tr(`Sekiro se lance hors ligne : à « Impossible de se connecter », choisis « Annuler », puis « Continuer ». Tu arrives devant ${boss}, avec la vie, l'attaque et la gourde qu'il faut, une technique et trois outils au hasard. Ta vraie sauvegarde n'est pas touchée.`, `Sekiro is starting offline: at “Unable to connect”, pick “Cancel”, then “Continue”. You arrive in front of ${boss}, with the right health, attack and gourd, a random combat art and three random tools. Your real save is not touched.`) };
   },
   result(ctx, boss) {
     try { return readResult(path.join(this.dir(ctx), 'BossFall', 'result.json'), boss); } catch { return null; }
@@ -474,7 +476,7 @@ const mhw = {
     return [
       { label: tr('Jeu trouvé', 'Game found'), ok: !!d },
       { label: 'Mod BOSSFALL (dinput8.dll)', ok: !!d && fs.existsSync(path.join(d, 'dinput8.dll')) && this.ours(d), auto: true },
-      { label: tr('Extension Iceborne', 'Iceborne expansion'), ok: !!d && hasDlc(d, '582010', '960781') !== false }, // half of the monsters come with it
+      // Iceborne is not checked: its data ship with the base game and Steam's local file does not say who owns it.
     ];
   },
   install(ctx) {
@@ -505,17 +507,24 @@ const mhw = {
 };
 
 // Nightreign: the player picks a Nightfarer; the mod warps them to the arena of day 3 (level 15, seven flasks) with rare and
-// legendary weapons of their kind, two talismans and two consumables. Started by our launcher: nothing goes next to the game's exe.
+// legendary weapons of their kind, an attack and a defense talisman and two consumables. Started by our launcher: nothing goes next to the game's exe.
 const NR = require('./nightreign.json');
 function nrRequest(boss, hero, rand = Math.random, autotest = null) {
   const night = NR.bosses.indexOf(boss), h = NR.heroes[hero];
   if (night < 0 || !h) return null;
   const draw = a => a.splice(Math.floor(rand() * a.length), 1)[0];
   const left = Object.fromEntries(Object.entries(NR.weapons).map(([k, v]) => [k, [...v]])); // no weapon twice
-  const talismans = [...NR.talismans], items = [...NR.items];
+  const items = [...NR.items], pick = a => a[Math.floor(rand() * a.length)];
+  // Always very good gear (user's rule): a legendary weapon as long as one is left for these hands, then rare ones.
+  const weapon = kinds => {
+    const all = kinds.flatMap(k => left[k]), best = all.filter(id => NR.legendary.includes(id));
+    const kind = kinds.filter(k => left[k].length), id = best.length ? pick(best) : pick(left[pick(kind)]);
+    for (const k of kinds) left[k] = left[k].filter(x => x !== id);
+    return id;
+  };
   const lines = [`until ${Math.floor(Date.now() / 1000) + VALID_S}`, `boss ${boss}`, `night ${night}`, `hero ${hero + 1}`, 'flasks 7',
-    ...Object.entries(h.hands).map(([slot, kinds]) => `weapon ${slot} ${draw(left[draw(kinds.filter(k => left[k].length))])}`),
-    ...[1, 2].map(() => `talisman ${draw(talismans)}`), ...[1, 2].map(() => `item ${draw(items)} 1`)];
+    ...Object.entries(h.hands).map(([slot, kinds]) => `weapon ${slot} ${weapon(kinds)}`),
+    `talisman ${pick(h.attack || NR.attack)}`, `talisman ${pick(NR.defense)}`, ...[1, 2].map(() => `item ${draw(items)} 1`)];
   if (autotest) lines.push(`autotest ${autotest}`);
   return lines.join('\n') + '\n';
 }

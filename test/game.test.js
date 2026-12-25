@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createRace, succeed, fail, key } = require('../src/game.js');
+const { createRace, succeed, fail, reroll, key } = require('../src/game.js');
 
 const mk = (appid, n) => ({ appid, name: 'G' + appid, bosses: Array.from({ length: n }, (_, i) => appid + 'b' + i) });
 const games = [mk(1, 4), mk(2, 4), mk(3, 4), mk(4, 4), mk(5, 4), mk(6, 4)];
@@ -95,6 +95,19 @@ test('options: slot count, hard bosses only, own games per player', () => {
   assert.strictEqual(own.players.p1.slots.length, 6);
   assert.strictEqual(new Set(own.players.p1.slots.map(key)).size, 6);
   assert.strictEqual(own.games.length, 0);
+});
+
+test('reroll swaps one boss for another of the same game, never a beaten one', () => {
+  const s = createRace(['p1', 'p2'], [mk(1, 3)], Math.random, {}, { slots: 2 }), was = s.players.p1.slots;
+  const r = reroll(s, 'p1', 1);
+  assert.notStrictEqual(r.players.p1.slots[1].name, was[1].name);
+  assert.notStrictEqual(r.players.p1.slots[1].name, was[0].name); // a third boss was free
+  assert.strictEqual(r.players.p1.slots[0], was[0]);
+  assert.strictEqual(r.players.p2, s.players.p2);
+  assert.strictEqual(reroll(succeed(s, 'p1'), 'p1', 0).players.p1.slots[0], was[0]);
+  assert.strictEqual(reroll(s, 'p1', 9), s);
+  const one = createRace(['p1'], [mk(1, 1)], Math.random, {}, { slots: 1 });
+  assert.strictEqual(reroll(one, 'p1', 0), one);
 });
 
 test('hardOnly also draws impossible bosses', () => {

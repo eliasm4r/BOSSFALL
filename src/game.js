@@ -75,7 +75,19 @@
     return { ...state, players: { ...state.players, [id]: { ...p, slots, index: 0, fails: p.fails + 1 } } };
   }
 
-  const api = { createRace, succeed, fail, key, SLOTS };
+  // One boss swapped for another of the same game (a buggy fight): the rest of the run stays. No other boss there: nothing changes.
+  function reroll(state, id, i, rng = Math.random) {
+    const p = state.players[id], b = p?.slots[i];
+    if (state.winner || !b || i < p.index) return state;
+    const others = (p.avail[b.appid] || []).filter(n => n !== b.name);
+    if (!others.length) return state;
+    const used = new Set(p.slots.filter(s => s.appid === b.appid).map(s => s.name));
+    const slots = p.slots.slice();
+    slots[i] = { ...b, name: pick(others, used, rng) };
+    return { ...state, players: { ...state.players, [id]: { ...p, slots } } };
+  }
+
+  const api = { createRace, succeed, fail, reroll, key, SLOTS };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Game = api;
 })();

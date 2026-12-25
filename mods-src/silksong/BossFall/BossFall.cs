@@ -19,6 +19,7 @@ namespace BossFall
 		internal static bool Active;   // a BOSSFALL fight is set up: saving is off
 		internal static Fight fight;
 		static string boss, autotest;
+		bool entered;
 		internal static Plugin inst;
 		bool finished, started, arrived, reported, testing;
 		HealthManager body;
@@ -62,6 +63,7 @@ namespace BossFall
 				started = true;
 				gm.playerData = PlayerData.CreateNewSingleton(false);
 				Loadout.Give(gm.playerData, boss);
+				if (boss == "Lost Lace") gm.playerData.EncounteredLostLace = true; // the first meeting is a long scene; the rematch starts at once
 				Logger.LogInfo("loading " + fight.Scene + " @" + fight.Gate);
 				gm.ContinueGame(); // respawn point is redirected to the arena door (Hooks.Respawn)
 				return;
@@ -76,6 +78,8 @@ namespace BossFall
 			var cams = GameCameras.instance;
 			if (cams != null && !gm.IsInSceneTransition && Time.realtimeSinceStartup - arrivedAt > 2f && Time.realtimeSinceStartup - arrivedAt < 20f
 				&& !cams.IsHudVisible && Time.realtimeSinceStartup > nextHud) { nextHud = Time.realtimeSinceStartup + 2f; cams.HUDIn(); Logger.LogInfo("HUD was hidden: shown"); }
+			// Lost Lace waits for the word the arena's real door sends once Hornet has landed.
+			if (boss == "Lost Lace" && !entered && !gm.IsInSceneTransition && Time.realtimeSinceStartup - arrivedAt > 3f) { entered = true; PlayMakerFSM.BroadcastEvent("HORNET ENTERED"); }
 			// Win: the game sets the boss flag, or the boss we saw is dead or gone (some kills never set the flag, e.g. Bell Beast), as long as
 			// Hornet is still in the arena AND the boss lost HP meanwhile: a sleeping/intro copy that the game swaps out is not a kill.
 			if (body != null && !body.isDead) lastHp = body.hp;

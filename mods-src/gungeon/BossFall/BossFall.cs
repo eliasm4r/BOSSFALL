@@ -25,6 +25,7 @@ namespace BossFall
 		static Plugin inst;
 		bool started, armed, reported, sawBoss, hurt, testing;
 		float wait;
+		bool died; float quiet; // a boss was seen dying; how long none has been left standing
 
 		// Characters every save has (the Bullet and the Robot need unlocking).
 		static readonly string[] Characters = { "PlayerRogue", "PlayerMarine", "PlayerConvict", "PlayerGuide" };
@@ -111,13 +112,17 @@ namespace BossFall
 			bool alive = false, high = boss == "High Dragun";
 			foreach (var h in StaticReferenceManager.AllHealthHavers) {
 				if (!h || !h.IsBoss || h.IsSubboss) continue;
+				// The game keeps spare copies of the boss, switched off and at full HP, that never die: only what shows counts.
+				if (!h.gameObject.activeInHierarchy) continue;
 				var d = high ? h.GetComponent<DraGunController>() : null;
 				if (d && !d.isAdvanced) { d.HasConvertedBaby = true; continue; }
 				sawBoss = true; if (!h.IsDead) alive = true;
-				if (h.IsDead || h.GetCurrentHealth() < h.GetMaxHealth()) hurt = true;
+				if (h.GetCurrentHealth() < h.GetMaxHealth()) hurt = true;
+				if (h.IsDead && (boss != "Lich" || h.name.StartsWith("Infinilich"))) died = true; // the Lich comes back twice
 			}
-			// no boss left only counts once one was seen losing HP (not a list emptied by a load)
-			if (sawBoss && hurt && !alive) Report(true);
+			// None left standing for 1.5 s after one was seen dying (a boss may hide for a moment, or a load may empty the list).
+			quiet = alive ? 0f : quiet + Time.deltaTime;
+			if (sawBoss && hurt && died && quiet > 1.5f) Report(true);
 		}
 
 		// Same steps as the game's Quick Start, with a random character, then the boss's Boss Rush floor.
@@ -127,6 +132,8 @@ namespace BossFall
 			string who = Characters[UnityEngine.Random.Range(0, Characters.Length)];
 			Logger.LogInfo("starting " + who + " on " + fight.Flow);
 			GameManager.PlayerPrefabForNewGame = (GameObject)BraveResources.Load(who);
+			// Same speed and rules for every player: Turbo and Rainbow modes stay on between runs. Never saved (Hooks), so the player finds them back.
+			GameStatsManager.Instance.isTurboMode = false; GameStatsManager.Instance.rainbowRunToggled = false;
 			gm.GlobalInjectionData.PreprocessRun();
 			yield return null;
 			GameStatsManager.Instance.BeginNewSession(GameManager.PlayerPrefabForNewGame.GetComponent<PlayerController>());
@@ -159,7 +166,7 @@ namespace BossFall
 			for (int i = 0; i < 30 && !reported; i++) {
 				if (autotest == "lose") p.healthHaver.ApplyDamage(100f, Vector2.zero, "autotest", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true);
 				else foreach (var h in StaticReferenceManager.AllHealthHavers.ToArray())
-					if (h && h.IsBoss && !h.IsDead) { Logger.LogInfo("hit " + h.name); h.ApplyDamage(1e6f, Vector2.zero, "autotest", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true); }
+					if (h && h.IsBoss && !h.IsDead && h.gameObject.activeInHierarchy) { Logger.LogInfo("hit " + h.name); h.ApplyDamage(1e6f, Vector2.zero, "autotest", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true); }
 				yield return new WaitForSeconds(2f);
 			}
 		}

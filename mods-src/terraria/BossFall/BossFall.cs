@@ -199,8 +199,8 @@ namespace BossFall
 					Gear.Give(plr, f, Main.rand);
 					var spot = Places.Find(f.Place);
 					if (spot.HasValue) {
-						plr.Teleport(spot.Value.ToWorldCoordinates(8, 0) - new Vector2(0, plr.height), 1);
-						Arena.Build(spot.Value); // always a wooden arena (user's rule)
+						Arena.Build(spot.Value, f.Place); // always an arena (user's rule)
+						plr.Teleport(spot.Value.ToWorldCoordinates(8, 16) - new Vector2(0, plr.height), 1);
 					}
 					Main.NewText("BOSSFALL : " + f.Name + " arrive dans 5 secondes...", Color.OrangeRed);
 					step = 4; wait = 300;

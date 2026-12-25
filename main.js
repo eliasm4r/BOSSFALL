@@ -108,7 +108,7 @@ const azerty = () => azertyMemo ??= (() => { try { return /\b0000(040c|080c|140c
 const prepCtx = () => ({ noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
 // A game started by its own mod launcher (Elden Ring: Mod Engine 2); the command comes from prep.js, never from the page.
 function started({ run, ...r } = {}) {
-  if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: true }, () => {});
+  if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: !run.window, env: { ...process.env, ...run.env } }, () => {});
   return { ok: true, ...r, started: !!run };
 }
 ipcMain.handle('boss:prepare', (_, appid, boss) => {

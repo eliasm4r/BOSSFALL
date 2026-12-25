@@ -41,6 +41,18 @@ namespace BossFall
 			return found.Count > 0 ? found[Main.rand.Next(found.Count)] : null;
 		}
 
+		// The most jungle-like of 400 random places to dig Plantera's room in.
+		static Point? JungleHeart()
+		{
+			Point? best = null; int score = -1;
+			for (int i = 0; i < 400; i++) {
+				var p = new Point(Main.rand.Next(200, Main.maxTilesX - 200), Main.rand.Next((int)Main.rockLayer + 90, Main.maxTilesY - 220));
+				int s = Arena.JungleScore(p);
+				if (s > score) { score = s; best = p; }
+			}
+			return best;
+		}
+
 		// Golem's room is the one with the Lihzahrd altar: a random temple tile was often the entrance.
 		static Point? NearAltar()
 		{
@@ -63,12 +75,11 @@ namespace BossFall
 				Place.Crimson => SurfaceWhere(TileID.CrimsonGrass, TileID.Crimstone, TileID.Crimsand),
 				Place.Jungle => SurfaceWhere(TileID.JungleGrass, TileID.Mud),
 				Place.Hallow => SurfaceWhere(TileID.HallowedGrass, TileID.Pearlstone, TileID.Pearlsand),
-				Place.UndergroundJungle => Scan((int)Main.rockLayer + 20, Main.maxTilesY - 250,
-					(x, y) => Framing.GetTileSafely(x, y + 1).TileType == TileID.JungleGrass),
+				Place.UndergroundJungle => JungleHeart(),
 				Place.Temple => NearAltar() ?? Scan((int)Main.rockLayer, Main.maxTilesY - 200,
 					(x, y) => Framing.GetTileSafely(x, y).WallType == WallID.LihzahrdBrickUnsafe),
-				Place.Underworld => Scan(Main.maxTilesY - 190, Main.maxTilesY - 60, (x, y) => true),
-				Place.Ocean => new Point(240, SurfaceY(240)),
+				Place.Underworld => new Point(400, Main.maxTilesY - 130), // the wall comes from the near edge: most of the world to run
+				Place.Ocean => new Point(210, SurfaceY(210)),
 				_ => null,
 			};
 			if (r == null && p != Place.Surface) BossFall.Log("no spot for " + p + ", staying at spawn");
