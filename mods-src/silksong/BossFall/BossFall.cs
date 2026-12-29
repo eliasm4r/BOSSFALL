@@ -238,7 +238,7 @@ namespace BossFall
 			string g = Plugin.fight.Gate.ToLowerInvariant();
 			float dx = g.StartsWith("left") ? 5f : g.StartsWith("right") ? -5f : 0f, dy = g.StartsWith("top") ? -5f : g.StartsWith("bot") ? 4f : 0f;
 			var spot = new GameObject("BossFall Spawn");
-			spot.transform.position = gate.transform.position + new Vector3(dx, dy, 0f);
+			spot.transform.position = Plugin.fight.X != 0f ? new Vector3(Plugin.fight.X, Plugin.fight.Y, gate.transform.position.z) : gate.transform.position + new Vector3(dx, dy, 0f);
 			__result = spot.transform;
 		}
 

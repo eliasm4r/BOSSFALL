@@ -107,6 +107,7 @@ namespace BossFall
 				StartCoroutine(CheckPlayer(p));
 				if (autotest != null && !testing) { testing = true; StartCoroutine(SelfTest()); }
 			}
+			if (fight.Flow == null) return; // the rat: the boxing match decides (Hooks)
 			// Win once the boss we saw is dead (both of the Trigger Twins). High Dragun: the Dragun acts as if the
 			// baby Dragun were there, so it turns gold near death, and only the gold one counts.
 			bool alive = false, high = boss == "High Dragun";
@@ -132,8 +133,8 @@ namespace BossFall
 			string who = Characters[UnityEngine.Random.Range(0, Characters.Length)];
 			Logger.LogInfo("starting " + who + " on " + fight.Flow);
 			GameManager.PlayerPrefabForNewGame = (GameObject)BraveResources.Load(who);
-			// Same speed and rules for every player: Turbo and Rainbow modes stay on between runs. Never saved (Hooks), so the player finds them back.
-			GameStatsManager.Instance.isTurboMode = false; GameStatsManager.Instance.rainbowRunToggled = false;
+			// Same speed and rules for every player: always Turbo, never Rainbow. Never saved (Hooks), so the player finds their own back.
+			GameStatsManager.Instance.isTurboMode = true; GameStatsManager.Instance.rainbowRunToggled = false;
 			gm.GlobalInjectionData.PreprocessRun();
 			yield return null;
 			GameStatsManager.Instance.BeginNewSession(GameManager.PlayerPrefabForNewGame.GetComponent<PlayerController>());
@@ -149,6 +150,7 @@ namespace BossFall
 			Foyer.DoIntroSequence = false;
 			Foyer.DoMainMenu = false;
 			BossManager.PriorFloorSelectedBossRoom = null;
+			if (fight.Flow == null) { gm.CurrentGameMode = GameManager.GameMode.NORMAL; gm.LoadCustomLevel(fight.Scene); yield break; }
 			// The Boss Rush floors only fit together in Boss Rush mode (the boss room keeps its exit to the next elevator).
 			gm.CurrentGameMode = GameManager.GameMode.BOSSRUSH;
 			gm.LoadCustomFlowForDebug(fight.Flow, fight.Prefab, fight.Scene);
@@ -159,14 +161,21 @@ namespace BossFall
 		{
 			yield return new WaitForSeconds(3f);
 			var p = GameManager.Instance.PrimaryPlayer;
-			foreach (var r in GameManager.Instance.Dungeon.data.rooms)
+			var ratRoom = fight.Flow == null ? GameManager.Instance.Dungeon.data.rooms.Find(r => r.GetRoomName() == "ResourcefulRatRoom01") : null;
+			if (ratRoom != null) p.WarpToPoint(ratRoom.area.UnitBottomLeft + new Vector2(17f, 5f));
+			else foreach (var r in GameManager.Instance.Dungeon.data.rooms)
 				if (r.area.PrototypeRoomCategory == PrototypeDungeonRoom.RoomCategory.BOSS) { p.WarpToPoint(r.GetCenterCell().ToVector2()); break; }
-			yield return new WaitForSeconds(6f);
+			yield return new WaitForSecondsRealtime(6f); // boss intros stop the clock
 			Logger.LogInfo("autotest " + autotest + " in " + (p.CurrentRoom != null ? p.CurrentRoom.GetRoomName() : "?"));
-			for (int i = 0; i < 30 && !reported; i++) {
+			for (int i = 0; i < (ratRoom != null ? 60 : 30) && !reported; i++) {
+				if (ratRoom != null && autotest == "win") { // down the grate, then the match
+					var match = FindObjectOfType<PunchoutController>();
+					if (match) { Logger.LogInfo("boxing match reached"); yield return new WaitForSeconds(4f); match.DoWinFade(true); yield break; }
+					if (p.CurrentRoom == ratRoom && !StaticReferenceManager.AllHealthHavers.Exists(h => h && h.IsBoss && h.aiActor && h.aiActor.ParentRoom == ratRoom)) p.WarpToPoint(ratRoom.area.UnitBottomLeft + new Vector2(18f, 12f));
+				}
 				if (autotest == "lose") p.healthHaver.ApplyDamage(100f, Vector2.zero, "autotest", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true);
 				else foreach (var h in StaticReferenceManager.AllHealthHavers.ToArray())
-					if (h && h.IsBoss && !h.IsDead && h.gameObject.activeInHierarchy) { Logger.LogInfo("hit " + h.name); h.ApplyDamage(1e6f, Vector2.zero, "autotest", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true); }
+					if (h && h.IsBoss && !h.IsDead && h.gameObject.activeInHierarchy && (ratRoom == null || h.aiActor && h.aiActor.ParentRoom == p.CurrentRoom)) { Logger.LogInfo("hit " + h.name); h.ApplyDamage(1e6f, Vector2.zero, "autotest", CoreDamageTypes.None, DamageCategory.Unstoppable, true, null, true); }
 				yield return new WaitForSeconds(2f);
 			}
 		}
@@ -200,11 +209,20 @@ namespace BossFall
 
 		static class Hooks
 		{
+			// Its speech waits for a key, and is longer for who never met it.
+			[HarmonyPatch(typeof(ResourcefulRatIntroDoer), "DoRatTalk"), HarmonyPrefix]
+			static bool Quiet(ref IEnumerator __result) { __result = new object[0].GetEnumerator(); return !Active; }
+
+			// The rat only counts as beaten once knocked out; its bomb or a lost match is a loss.
+			[HarmonyPatch(typeof(PunchoutController), "DoWinFade"), HarmonyPostfix] static void RatOut() { if (Active) inst.Report(true); }
+			[HarmonyPatch(typeof(PunchoutController), "DoLoseFade"), HarmonyPostfix] static void RatWon() { if (Active) inst.Report(false); }
+			[HarmonyPatch(typeof(PunchoutController), "DoBombFade"), HarmonyPostfix] static void RatBomb() { if (Active) inst.Report(false); }
+
 			// The boss's floor picks the boss we were asked for (the game then picks one of its rooms).
 			[HarmonyPatch(typeof(BossManager), "SelectBossTable"), HarmonyPrefix]
 			static bool PickBoss(BossManager __instance, ref GenericRoomTable __result)
 			{
-				if (!Active) return true;
+				if (!Active || fight.Table == null) return true;
 				BossManager.HasOverriddenCoreBoss = true; // no Boss Door Mimic in its place
 				foreach (var f in __instance.BossFloorData) foreach (var b in f.Bosses)
 					if (b.TargetRoomTable && string.Equals(b.TargetRoomTable.name, fight.Table, StringComparison.OrdinalIgnoreCase)) {
@@ -221,7 +239,7 @@ namespace BossFall
 			[HarmonyPatch(typeof(DungeonFlowNode), "UsesGlobalBossData", MethodType.Getter), HarmonyPrefix]
 			static bool GlobalBoss(DungeonFlowNode __instance, ref bool __result)
 			{
-				if (!Active) return true;
+				if (!Active || fight.Table == null) return true;
 				__result = __instance.roomCategory == PrototypeDungeonRoom.RoomCategory.BOSS; // even a fixed room (Abbey floor: High Priest)
 				return false;
 			}

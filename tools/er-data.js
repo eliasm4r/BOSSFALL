@@ -27,7 +27,7 @@ const B = {
   'Rykard, Lord of Blasphemy': ['Rykard, Lord of Blasphemy [Volcano Manor]', 16002950, 14],
   'Astel, Naturalborn of the Void': ['Astel, Naturalborn of the Void [Underground]', 12042950, 16],
   'Morgott, the Omen King': ['Morgott, the Omen King [Leyndell, Royal Capital]', 11002950, 17],
-  'Fire Giant': ['Fire Giant [Flame Peak]', 1053522950, 19],
+  'Fire Giant': ['Fire Giant [Flame Peak]', 1052532950, 19], // Foot of the Forge: his own grace (1053522950) is behind the arena
   'Godskin Duo': ['Godskin Duo [Crumbling Farum Azula]', 13002956, 20],
   'Mohg, Lord of Blood': ['Mohg, Lord of Blood [Underground]', 12052950, 20],
   'Maliketh, the Black Blade': ['Maliketh, the Black Blade [Crumbling Farum Azula]', 13002950, 22],
@@ -54,6 +54,7 @@ const DOOR = {
   "Maliketh, the Black Blade": ["0d000000", 132.71, -32.37, 395.49],
   "Sir Gideon Ofnir, the All-Knowing": ["0b050000", -178.99, 30.31, -386.64],
   "Godfrey, First Elden Lord": ["0b050000", 3.93, 65.28, -372.11],
+  "Fire Giant": ["3c343500", -21.9, 1819.6, -92.1],
   "Malenia, Blade of Miquella": ["0f000000", 46.12, 54.95, 520.87],
   "Rellana, Twin Moon Knight": ["3d302c00", -58.31, 427.32, 13.53],
   // Radagon only shows up within 20 m and the grace is 25 m away: the game's own starting point (zone 19002810).

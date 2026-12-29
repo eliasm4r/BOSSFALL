@@ -116,7 +116,7 @@ ipcMain.handle('boss:prepare', (_, appid, boss) => {
     return started(prepareBoss(prepCtx(), appid, boss) || {});
   } catch (e) { return { ok: false, error: e.message }; }
 });
-ipcMain.handle('boss:draw', (_, appid, boss, cls) => drawGear(prepCtx(), appid, boss, cls));
+ipcMain.handle('boss:draw', (_, appid, boss, cls, attempt) => drawGear(prepCtx(), appid, boss, cls, attempt));
 ipcMain.handle('boss:gear', (_, appid, boss, i) => { try { return started(pickGear(prepCtx(), appid, boss, i) || {}); } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('setup:status', () => setupStatus(prepCtx()));
 ipcMain.handle('setup:install', () => setupInstall(prepCtx()));
@@ -129,14 +129,15 @@ ipcMain.handle('boss:result', (_, appid, boss) => {
   return r;
 });
 
-let updates = null;
-ipcMain.handle('update:install', () => updates?.install());
+let updates = null, cleaning;
+ipcMain.handle('update:install', () => { clearTimeout(cleaning); return updates?.install(); }); // the .old exe must stay until the new version has opened
 
 // Put on the desktop once: deleted by the player, it does not come back; else it follows BOSSFALL.exe when it is moved.
 function desktopShortcut(exe) {
   const lnk = path.join(app.getPath('desktop'), 'BOSSFALL.lnk');
-  if (readJson('shortcut.json', false) && !fs.existsSync(lnk)) return;
-  if (shell.writeShortcutLink(lnk, { target: exe, cwd: path.dirname(exe), icon: exe, iconIndex: 0, description: 'BOSSFALL', appUserModelId: 'local.bossfall' })) writeJson('shortcut.json', true);
+  if (readJson('shortcut2.json', false) && // 2: once more for those who lost it to the updates before 0.3.3
+    !fs.existsSync(lnk)) return;
+  if (shell.writeShortcutLink(lnk, { target: exe, cwd: path.dirname(exe), icon: exe, iconIndex: 0, description: 'BOSSFALL', appUserModelId: 'local.bossfall' })) writeJson('shortcut2.json', true);
 }
 
 app.setAppUserModelId('local.bossfall'); // same id as the desktop shortcut: taskbar groups under the BOSSFALL icon
@@ -153,10 +154,11 @@ app.whenReady().then(() => {
   if (app.isPackaged && exe) win.webContents.once('did-finish-load', () => {
     const fs = require('original-fs'), { startUpdates, clearOld } = require('./src/update.js'); // original-fs: Electron's own takes app.asar for a folder
     writeJson('started.json', app.getVersion());
+    fs.rmSync(path.join(path.dirname(process.execPath), 'starting'), { force: true }); // it opened (build/bossfall.nsi)
     desktopShortcut(exe);
-    setTimeout(() => clearOld(fs, exe, path.dirname(process.execPath)), 30000);
+    cleaning = setTimeout(() => clearOld(fs, exe, path.dirname(process.execPath)), 30000);
     updates = startUpdates({
-      version: app.getVersion(), exe, fs, quit: () => app.quit(),
+      version: app.getVersion(), exe, fs, log: m => { try { fs.appendFileSync(file('update.log'), `${new Date().toISOString()} ${m}\n`); } catch {} }, quit: () => app.quit(),
       send: u => { if (!win.isDestroyed()) win.webContents.send('update', u); },
       readTries: () => readJson('update.json', {}), writeTries: t => writeJson('update.json', t), started: () => readJson('started.json', null),
     });

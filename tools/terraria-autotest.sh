@@ -6,15 +6,15 @@ B="$(cygpath "$USERPROFILE")/OneDrive/Documents/My Games/Terraria/tModLoader/Bos
 L="/d/SteamLibrary/steamapps/common/tModLoader/tModLoader-Logs/client.log"
 running() { powershell -NoProfile -Command "@(Get-CimInstance Win32_Process -Filter \"Name='dotnet.exe'\" | Where-Object { \$_.CommandLine -like '*tModLoader.dll*' -and \$_.CommandLine -notlike '*-server*' }).Count" | tr -d '\r'; }
 # Silence twice over: the mod mutes the game, and tools/mute-app.ps1 mutes it in the Windows volume mixer.
-powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" dotnet 7200 &
+powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/mute-app.ps1)" dotnet 7200 &
 MUTE=$!
-trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
+trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/unmute-games.ps1)"' EXIT
 sleep 3
 run() { # boss mode
   mkdir -p "$B"; rm -f "$B/result.json"
   printf '{"boss":"%s","until":%s,"noAchievements":1,"autotest":"%s"}' "$1" $(( $(date +%s) + 900 )) "$2" > "$B/request.json"
   cmd //c start steam://rungameid/1281930
-  powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/bg-window.ps1)" dotnet 120 > /dev/null &  # off screen, never focused
+  powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/bg-window.ps1)" dotnet 120 > /dev/null &  # off screen, never focused
   local t=0
   until [ -f "$B/result.json" ] || [ $t -ge 240 ]; do sleep 3; t=$((t+3)); done
   local res=$(cat "$B/result.json" 2>/dev/null)

@@ -18,9 +18,9 @@ function swap(fs, exe) {
 }
 
 // started(): the version that last opened its window (each version writes it), so that the old one knows the new one works.
-function startUpdates({ version, exe, send, readTries, writeTries, started, quit, fs = require('fs'), fetch = globalThis.fetch, launch = spawn, every = EVERY, within = 180000 }) {
+function startUpdates({ version, exe, send, readTries, writeTries, started, quit, log = console.error, fs = require('fs'), fetch = globalThis.fetch, launch = spawn, every = EVERY, within = 180000, pause = 2000 }) {
   let v = null, ready = false;
-  const fail = e => { console.error('update', e?.message); v = null; ready = false; fs.rmSync(exe + '.new', { force: true }); send(null); };
+  const fail = e => { log('update ' + v + ': ' + e?.message); v = null; ready = false; fs.rmSync(exe + '.new', { force: true }); send(null); };
   const count = () => { const t = readTries(); writeTries({ v, n: t.v === v ? t.n + 1 : 1 }); };
 
   async function download(asset) {
@@ -47,7 +47,7 @@ function startUpdates({ version, exe, send, readTries, writeTries, started, quit
       if (!asset || !newer(found, version) || (t.v === found && t.n >= MAX_TRIES)) return;
       v = found;
       send({ old: version, v, p: 0 });
-      await download(asset);
+      for (let i = 1; ; i++) try { await download(asset); break; } catch (e) { if (i === 3) throw e; await wait(pause); } // a cut connection
       ready = true;
       send({ old: version, v, p: 1, ready: true });
     } catch (e) { if (v) fail(e); } // offline: tried again later
@@ -68,10 +68,16 @@ function startUpdates({ version, exe, send, readTries, writeTries, started, quit
         const p = launch(exe, ['--updated'], { detached: true, stdio: 'ignore', cwd: path.dirname(exe) });
         p.on('error', () => { code = 1; }).on('exit', c => { code = c; }); // BOSSFALL.exe itself leaves with 0 once the app is started
         p.unref();
-        for (const end = Date.now() + within; started() !== v; await wait(200)) if (code || Date.now() > end) throw new Error('the new version did not open');
+        let end = Date.now() + within, left = false;
+        for (; started() !== v; await wait(200)) {
+          if (code === 0 && !left) { left = true; end = Math.min(end, Date.now() + within / 3); } // unpacked: only the start is left
+          if (code || Date.now() > end) throw new Error('the new version did not open');
+        }
         quit();
       } catch (e) {
-        if (old) { fs.rmSync(exe + '.bad', { force: true }); fs.renameSync(exe, exe + '.bad'); fs.renameSync(old, exe); }
+        try {
+          if (old && fs.existsSync(old)) { fs.rmSync(exe + '.bad', { force: true }); fs.renameSync(exe, exe + '.bad'); fs.renameSync(old, exe); } // no old one left: the new one stays, never no BOSSFALL.exe
+        } catch (e) { log('update back: ' + e.message); if (!fs.existsSync(exe)) fs.renameSync(exe + '.bad', exe); }
         fail(e);
       }
     },
@@ -80,16 +86,23 @@ function startUpdates({ version, exe, send, readTries, writeTries, started, quit
       if (!ready) return;
       ready = false;
       count();
-      try { swap(fs, exe); } catch (e) { console.error('update', e.message); }
+      try { swap(fs, exe); } catch (e) { log('update ' + v + ': ' + e.message); }
     },
   };
 }
 
-// What the previous version left: BOSSFALL.exe.old, and its unpacked folder (dir: the one of this version).
+// What the previous versions left: BOSSFALL.exe.old, and their unpacked folders (dir: the one of this version). Never a newer one: it may
+// be unpacking. A folder is renamed first, which fails while it is in use: it is deleted whole or not at all.
 function clearOld(fs, exe, dir) {
   const rm = p => { try { fs.rmSync(p, { recursive: true, force: true }); } catch {} }; // still in use: next time
   for (const f of fs.readdirSync(path.dirname(exe))) if (f.startsWith(path.basename(exe) + '.old') || f === path.basename(exe) + '.bad') rm(path.join(path.dirname(exe), f));
-  for (const f of fs.readdirSync(path.dirname(dir))) if (/^\d+\.\d+\.\d+(\.tmp\d+)?$/.test(f) && f !== path.basename(dir)) rm(path.join(path.dirname(dir), f));
+  const base = path.dirname(dir), ver = f => /^(?:app-)?(\d+\.\d+\.\d+)(?:\.(?:tmp\d+|bad|del))?$/.exec(f)?.[1], mine = ver(path.basename(dir));
+  for (const f of fs.readdirSync(base)) {
+    if (f === path.basename(dir) || !ver(f) || !mine || newer(ver(f), mine)) continue;
+    const p = path.join(base, f), del = f.endsWith('.del') ? p : p + '.del';
+    try { if (p !== del) fs.renameSync(p, del); } catch { continue; }
+    rm(del);
+  }
 }
 
 module.exports = { startUpdates, clearOld };

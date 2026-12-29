@@ -4,7 +4,7 @@ namespace BossFall
 {
 	public class Fight
 	{
-		public string Flow, Prefab, Scene; // the game's own Boss Rush floor for this boss (GameManager.InstantLoadBossRushFloor)
+		public string Flow, Prefab, Scene; // the game's own Boss Rush floor for this boss (GameManager.InstantLoadBossRushFloor); Flow null = the normal floor of that scene
 		public string Table;               // the boss's room table in BossManager (BossTable_...), case ignored
 		public int Stage;                  // 1 = first floor ... 6 = Bullet Hell, sets the loadout
 		public Fight(string flow, string prefab, string scene, string table, int stage) { Flow = flow; Prefab = prefab; Scene = scene; Table = table; Stage = stage; }
@@ -37,6 +37,8 @@ namespace BossFall
 			{ "High Priest", Hollow("BossTable_02a_HighPriest") },
 			{ "Dragun", Forge("BossTable_05_Dragun") },
 			{ "High Dragun", Forge("BossTable_05_Dragun") }, // BossFall.cs makes it turn gold
+			// The Rat's Lair itself, not a Boss Rush floor: the rat, its Metal Gear, then the boxing match
+			{ "Resourceful Rat", new Fight(null, null, "ss_resourcefulrat", null, 4) },
 			{ "Lich", new Fight("Bossrush_06_BulletHell", "Base_BulletHell", "tt_bullethell", "BossTable_06_Lich", 6) },
 		};
 	}

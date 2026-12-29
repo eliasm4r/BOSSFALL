@@ -6,15 +6,15 @@ G="/f/Steam/steamapps/common/Hollow Knight Silksong"; P="$G/BepInEx/plugins/Boss
 EXE="Hollow Knight Silksong.exe"
 ARGS=("$@")
 if [ ${#ARGS[@]} -eq 0 ]; then
-  while IFS= read -r b; do ARGS+=("$b:win"); done < <(cd /e/BossRush && node -e "require('./src/bosses.json').find(g=>g.appid===1030300).bosses.forEach(b=>console.log(b))" | tr -d '\r')
+  while IFS= read -r b; do ARGS+=("$b:win"); done < <(cd /e/BossFall && node -e "require('./src/bosses.json').find(g=>g.appid===1030300).bosses.forEach(b=>console.log(b))" | tr -d '\r')
   ARGS+=("Moss Mother:lose")
 fi
 # Silence twice over: the plugin mutes Unity's audio, and tools/mute-app.ps1 mutes the game in the Windows volume mixer.
-powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" "Hollow Knight Silksong" 3600 &
+powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/mute-app.ps1)" "Hollow Knight Silksong" 3600 &
 MUTE=$!
-trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
+trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/unmute-games.ps1)"' EXIT
 sleep 3
-mkdir -p "$P"; cp /e/BossRush/mods-src/silksong/BossFall/bin/Release/netstandard2.1/BossFall.dll "$P/"
+mkdir -p "$P"; cp /e/BossFall/mods-src/silksong/BossFall/bin/Release/netstandard2.1/BossFall.dll "$P/"
 for arg in "${ARGS[@]}"; do
   boss="${arg%:*}"; mode="${arg##*:}"
   rm -f "$P/result.json"

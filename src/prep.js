@@ -438,7 +438,9 @@ const mhwRarity = (b, r) => r >= b.cap - 1 && r <= (b.cap % 4 ? b.cap + 1 : b.ca
 function mhwWeapons(boss, cls) {
   const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && mhwRarity(b, w.rarity)).sort((x, y) => x.power - y.power);
   const fair = all.slice(Math.floor(all.length / 3), all.length - Math.floor(all.length / 6));
-  return fair.filter(w => !w.el || b.weak.includes(w.el));
+  if (!b.elemental) return fair.filter(w => !w.el || b.weak.includes(w.el));
+  // only element damage counts: a bowgun has it through its ammo, so it must load freeze rounds (the mod fills the pouch with them)
+  return fair.map(w => w.freeze >= 3 ? { ...w, el: 'ice' } : w).filter(w => b.weak.includes(w.el));
 }
 // { show: what the player sees, set: weapon class + id, 5 armor ids, 3 jewel ids for the weapon and each piece }
 function mhwLoadout(boss, cls, rand = Math.random) {
@@ -459,7 +461,7 @@ function mhwLoadout(boss, cls, rand = Math.random) {
   const url = (p, small = '') => p.startsWith('https:') ? p : MHW.wiki + p.replace('?', small + '?');
   return { set: [cls, weapon.id, ...armor.map(p => p.id), ...ids],
     show: {
-      weapon: { name: weapon.name, img: url(weapon.img, '/scale-to-width-down/300'), attack: weapon.attack, affinity: weapon.affinity, el: weapon.el },
+      weapon: { name: weapon.name, img: url(weapon.img, '/scale-to-width-down/300'), attack: weapon.attack, affinity: weapon.affinity, el: weapon.el, ammo: !!weapon.el && cls >= 12 },
       armor: armor.map(p => ({ part: p.type, label: tr(...MHW_PARTS[p.type]), name: p.name, img: url(p.set || p.img), whole: !!p.set })), // whole: a picture of the full set
       jewels, jewelImg: url(MHW.jewelImg),
     } };
@@ -493,9 +495,14 @@ const mhw = {
     return { classes: MHW.classes.map(c => ({ name: tr(c.fr, c.en), img: MHW.wiki + c.img })), manual: !inGame, inGame };
   },
   // The player chose a weapon class: 3 sets with 3 different weapons (when the class has that many).
-  draw(boss, cls) {
+  draw(boss, cls, attempt) {
+    // cancelled and opened again in the same attempt: the same gear, else one could cancel until it is the best
+    if (attempt === undefined || attempt !== this.attempt) { this.attempt = attempt; this.kept = {}; }
+    const k = boss + '|' + cls;
+    if (this.kept[k]) { this.sets = this.kept[k].map(x => x.set); return this.kept[k].map(x => x.show); }
     const drawn = [];
     for (let i = 0; drawn.length < 3 && i < 200; i++) { const x = mhwLoadout(boss, cls); if (x && (i > 100 || !drawn.some(y => y.set[1] === x.set[1]))) drawn.push(x); }
+    this.kept[k] = drawn;
     this.sets = drawn.map(x => x.set);
     return drawn.map(x => x.show);
   },
@@ -591,7 +598,7 @@ const games = ctx => Object.fromEntries(Object.entries(ALL).filter(([id]) => shi
 
 // Returns { msg, launch?, manual? } or null when this game has no mod-driven setup.
 const prepareBoss = (ctx, appid, boss) => games(ctx)[appid]?.prepare(ctx, boss) || null;
-const drawGear = (ctx, appid, boss, cls) => games(ctx)[appid]?.draw?.(boss, cls) || [];
+const drawGear = (ctx, appid, boss, cls, attempt) => games(ctx)[appid]?.draw?.(boss, cls, attempt) || [];
 const pickGear = (ctx, appid, boss, i) => games(ctx)[appid]?.pick?.(ctx, boss, i);
 const bossResult = (ctx, appid, boss) => games(ctx)[appid]?.result(ctx, boss) || null;
 const exeOf = appid => ALL[appid]?.exe || null;

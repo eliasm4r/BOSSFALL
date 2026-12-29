@@ -54,7 +54,7 @@
   {
     "appid": 2622380,
     "name": "Elden Ring Nightreign",
-    "ready": true,
+    "ready": false,
     "wiki": "eldenring",
     "bosses": [
       "Gladius, Beast of Night",
@@ -730,10 +730,12 @@
       "High Priest",
       "Dragun",
       "Lich",
-      "High Dragun"
+      "High Dragun",
+      "Resourceful Rat"
     ],
     "hard": [
       "High Dragun",
+      "Resourceful Rat",
       "Lich"
     ],
     "fav": true,

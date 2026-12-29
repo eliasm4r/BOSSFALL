@@ -10,12 +10,12 @@ if [ ${#ARGS[@]} -eq 0 ]; then
   ARGS+=("False Knight:lose")
 fi
 # Silence twice over: the plugin mutes Unity's audio, and tools/mute-app.ps1 mutes the game in the Windows volume mixer.
-powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/mute-app.ps1)" "hollow_knight" 3600 &
+powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/mute-app.ps1)" "hollow_knight" 3600 &
 MUTE=$!
-trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossRush/tools/unmute-games.ps1)"' EXIT
+trap 'kill $MUTE 2>/dev/null; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w /e/BossFall/tools/unmute-games.ps1)"' EXIT
 sleep 3
-[ -f "$G/BepInEx/core/BepInEx.dll" ] || (cd /e/BossRush/src/mods/bepinex && cp -r BepInEx winhttp.dll doorstop_config.ini .doorstop_version "$G/")
-mkdir -p "$P"; cp /e/BossRush/mods-src/hollowknight/BossFall/bin/Release/netstandard2.1/BossFall.dll "$P/"
+[ -f "$G/BepInEx/core/BepInEx.dll" ] || (cd /e/BossFall/src/mods/bepinex && cp -r BepInEx winhttp.dll doorstop_config.ini .doorstop_version "$G/")
+mkdir -p "$P"; cp /e/BossFall/mods-src/hollowknight/BossFall/bin/Release/netstandard2.1/BossFall.dll "$P/"
 run() { # each fight keeps its request, result and logs in its own folder (BOSSFALL_DIR)
   # SteamAppId: as if started by Steam, or the game quits and asks Steam to relaunch it (without our folder)
   local boss="${1%:*}" mode="${1##*:}" D="$TEMP/hk-autotest/$2" t=0 pid

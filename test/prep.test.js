@@ -240,6 +240,7 @@ test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the
     assert.ok(all.filter(w => w.power >= Math.max(...fair.map(x => x.power))).length > all.length / 6, `${boss} ${cls}: too strong`);
     assert.ok(MHW_QUESTS[boss]?.length === 3, boss);
     for (const w of fair) assert.ok(!w.el || b.weak.includes(w.el), w.name);
+    if (boss === 'Alatreon') for (const w of fair) assert.ok(['ice', 'water'].includes(w.el) && (cls < 12 || w.freeze >= 3), w.name); // its Judgment needs element damage
     const { set, show } = mhwLoadout(boss, cls);
     assert.strictEqual(set.length, 25);
     assert.ok([show.weapon, ...show.armor].every(x => /^https:/.test(x.img)));
@@ -268,6 +269,13 @@ test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the
   fs.mkdirSync(world, { recursive: true }); fs.writeFileSync(path.join(world, 'MonsterHunterWorld.exe'), '');
   fs.writeFileSync(path.join(lib, 'steamapps', 'appmanifest_582010.acf'), '"582011"');
   assert.deepStrictEqual(setupCheck({ ...ctx, gameDir: () => world }, [{ appid: '582010', name: 'MHW' }]), []);
+  // cancelled and opened again: the same gear for this attempt, even after a look at another class; a new attempt draws again
+  const kept = drawGear(ctx, '582010', 'Fatalis', 9, 'try 1'), other = drawGear(ctx, '582010', 'Fatalis', 0, 'try 1');
+  assert.deepStrictEqual(drawGear(ctx, '582010', 'Fatalis', 9, 'try 1'), kept);
+  pickGear(ctx, '582010', 'Fatalis', 2);
+  assert.strictEqual(+fs.readFileSync(path.join(game, 'BossFall', 'request.txt'), 'utf8').match(/^set 9 (\d+)/m)[1], MHW.weapons.find(w => w.cls === 9 && w.name === kept[2].weapon.name).id);
+  assert.deepStrictEqual(drawGear(ctx, '582010', 'Fatalis', 0, 'try 1'), other);
+  assert.notDeepStrictEqual(drawGear(ctx, '582010', 'Fatalis', 9, 'try 2'), kept);
   const choices = drawGear(ctx, '582010', 'Fatalis', 9);
   assert.strictEqual(new Set(choices.map(c => c.weapon.name)).size, 3);
   pickGear(ctx, '582010', 'Fatalis', 1);

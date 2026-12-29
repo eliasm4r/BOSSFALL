@@ -350,3 +350,8 @@ span.opt{border-radius:0}
 #update .bar i{display:block;height:100%;background:var(--red);transform-origin:left;transition:transform .3s}
 @media(prefers-reduced-motion:reduce){.boot i::after{animation:none;width:100%}#update .bar i{transition:none}}
 #ctx{position:fixed;z-index:20;box-shadow:0 8px 24px #000}
+/* what the guests would like unticked: over the open window too */
+#asks{position:fixed;top:104px;right:20px;z-index:35;width:320px;max-height:60vh;overflow:auto;display:grid;gap:10px}
+#asks[hidden]{display:none}
+.ask{background:#1a0a0d;border:1px solid var(--red);border-radius:8px;padding:12px 14px;box-shadow:0 8px 24px #000}
+.ask p{margin:0 0 10px;overflow-wrap:anywhere}

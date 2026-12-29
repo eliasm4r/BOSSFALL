@@ -22,7 +22,8 @@ const MANUAL = {
   Velkhana: { weak: ['fire', 'thunder', 'dragon'], elements: ['ice'], protect: ['Ice Resistance'] },
   'Shara Ishvalda': { weak: ['ice'], elements: [], protect: ['Tremor Resistance'] },
   'Raging Brachydios': { weak: ['ice', 'water'], elements: [], protect: ['Blast Resistance'] },
-  Alatreon: { weak: ['fire', 'ice', 'water'], elements: ['fire', 'ice', 'dragon'], protect: ['Fire Resistance', 'Ice Resistance', 'Dragon Resistance'] },
+  // quest 51611 starts it in its fire form: without enough ice (or water) damage its Escaton Judgment kills everyone
+  Alatreon: { elemental: true, weak: ['ice', 'water'], elements: ['fire', 'ice', 'dragon'], protect: ['Fire Resistance', 'Ice Resistance', 'Dragon Resistance'] },
   Fatalis: { weak: ['dragon', 'fire'], elements: ['fire', 'dragon'], protect: ['Fire Resistance', 'Dragon Resistance'] },
 };
 const RES = { fire: 'Fire Resistance', water: 'Water Resistance', ice: 'Ice Resistance', thunder: 'Thunder Resistance', dragon: 'Dragon Resistance' };
@@ -105,7 +106,7 @@ async function wikiFiles(params) {
     return list.map(w => {
       const sharp = w.sharpness ? SHARP[w.sharpness[0].findLastIndex(x => x > 0)] : 1, el = ELEMENTS[w.elementStatus]; // sortOrder: the number the save uses (w.id is only the row)
       const power = w.damage / BLOAT[cls] * (1 + w.affinity / 400) * sharp + (el ? w.elementStatusDamage / 10 : 0) + 4 * w.slots.length;
-      return { cls, id: w.sortOrder, name: w.name.eng, rarity: w.rarity + low, attack: w.damage, affinity: w.affinity, el, slots: w.slots, power: Math.round(power), img: shows.get((name + '|' + w.name.eng).toLowerCase()) };
+      return { cls, id: w.sortOrder, name: w.name.eng, rarity: w.rarity + low, attack: w.damage, affinity: w.affinity, el, slots: w.slots, ...(w.ammos && { freeze: w.ammos.find(a => a.type === 19)?.capacity || 0 }), power: Math.round(power), img: shows.get((name + '|' + w.name.eng).toLowerCase()) };
     }).filter(w => w.img && w.rarity >= 5);
   }))).flat();
   const classes = CLASSES.map(([en, fr]) => ({ en, fr, img: icons[en + ' Icon White.png'].img }));

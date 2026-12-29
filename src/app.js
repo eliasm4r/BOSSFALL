@@ -81,6 +81,7 @@
   function home(err) {
     Net.close();
     role = myId = room = null;
+    renderAsks();
     built = null;
     useTiers(settings.tiers); // back to my own tiers after a guest session
     document.documentElement.lang = settings.lang;
@@ -119,6 +120,7 @@
     opts: { slots: 5, hardOnly: false, sameGames: true, ...settings.roomOpts },
     race: null,
     raceId: 0,
+    asks: [], // what guests want unticked: { id, by, appid, boss? }, answered by the host
   });
 
   async function create(solo) {
@@ -180,11 +182,27 @@
     const isHost = pid === HOST;
     switch (m.a) {
       case 'hello':
-        p[pid] = { name: String(m.name || tr('Joueur', 'Player')).slice(0, 20), steamId: String(m.steamId || '').slice(0, 200), excluded: strList(m.excluded, 5000), online: true };
+        p[pid] = { name: String(m.name || tr('Joueur', 'Player')).slice(0, 20), steamId: String(m.steamId || '').slice(0, 200), excluded: isHost ? strList(m.excluded, 5000) : [], online: true };
         break;
       case 'excluded':
-        if (p[pid]) p[pid].excluded = strList(m.list, 5000);
+        if (!isHost) return; // only the host unticks, for everyone; the others ask
+        p[HOST].excluded = strList(m.list, 5000);
         break;
+      case 'ask': { // a guest would like a game, or one boss, unticked
+        const a = { id: Date.now() + '-' + Math.random(), by: pid, appid: String(m.appid), ...(m.boss && { boss: String(m.boss) }) };
+        if (!p[pid] || room.race || !askable(a) || room.asks.some(x => x.appid === a.appid && x.boss === a.boss) || room.asks.filter(x => x.by === pid).length >= 10) return;
+        room.asks.push(a);
+        break;
+      }
+      case 'answer': {
+        const a = isHost && room.asks.find(x => x.id === m.id);
+        if (!a) return;
+        room.asks = room.asks.filter(x => x !== a);
+        room.answer = { ...a, ok: !!m.ok };
+        if (!m.ok) break;
+        if (!a.boss) return apply(HOST, { a: 'toggle', id: gameOf(a.appid).appid });
+        return setExcluded([gameOf(a.appid).appid + ':' + a.boss], true);
+      }
       case 'toggle':
         if (!isHost) return;
         room.selected = room.selected.includes(m.id) ? room.selected.filter(x => x !== m.id) : room.selected.concat(m.id);
@@ -260,7 +278,11 @@
     sync();
   }
 
+  // Still ticked, so it can be asked for.
+  const askable = a => { const g = gameOf(a.appid); return !!g && room.selected.includes(g.appid) && (!a.boss || (g.bosses.includes(a.boss) && !room.players[HOST].excluded.includes(g.appid + ':' + a.boss))); };
+
   function sync() {
+    if (role === 'host') room.asks = room.race ? [] : room.asks.filter(askable); // the host unticked it by hand meanwhile
     if (role === 'host') Net.send({ t: 'room', room });
     render();
   }
@@ -268,9 +290,24 @@
   const act = m => (role === 'host' ? apply(HOST, m) : Net.send({ t: 'act', ...m }));
 
   /* ---------- lobby ---------- */
+  // Everybody sees what is asked for; only the host can answer.
+  let asked = []; // asks on screen
+  function renderAsks() {
+    const box = $('#asks'), asks = room?.asks || [], what = a => a.boss ? `${a.boss} (${gameOf(a.appid)?.name})` : gameOf(a.appid)?.name;
+    const r = room?.answer;
+    if (r && asked.includes(r.id) && !asks.some(a => a.id === r.id)) toast(r.ok ? tr(`${what(r)} : décoché par l'hôte.`, `${what(r)}: unticked by the host.`) : tr(`${what(r)} : l'hôte a refusé, ça reste coché.`, `${what(r)}: the host said no, it stays ticked.`), 5000);
+    if (asks.some(a => !asked.includes(a.id))) Sfx.ok();
+    asked = asks.map(a => a.id);
+    box.hidden = !asks.length;
+    const html = asks.map(a => `<div class="ask"><p>${tr(`<b>${esc(nameOf(a.by))}</b> propose de décocher <b>${esc(what(a))}</b>`, `<b>${esc(nameOf(a.by))}</b> suggests unticking <b>${esc(what(a))}</b>`)}</p>
+      <div class="row">${role === 'host' ? `<button class="mini" data-act="askyes" data-ask="${esc(a.id)}">${tr('Décocher', 'Untick')}</button><button class="g mini" data-act="askno" data-ask="${esc(a.id)}">${tr('Refuser', 'Refuse')}</button>` : `<span class="dim">${tr('En attente de l\'hôte', 'Waiting for the host')}</span>`}</div></div>`).join('');
+    if (box._html !== html) box.innerHTML = box._html = html;
+  }
+
   function render() {
     if (!room) return;
     showUpdate();
+    renderAsks();
     if (room.check && room.check.id !== checked) { checked = room.check.id; runCheck(); }
     if (room.race) { if ($('#check')) closeModal(); return renderRace(); }
     built = null;
@@ -303,7 +340,7 @@
     const host = role === 'host';
     if (!$('#lobby')) {
       $('#app').innerHTML = `<div id="lobby">
-        <div class="top bar"><h2>${tr('Salon', 'Room')}</h2><span class="code">${esc(room.code)}</span><span class="spacer"></span><div class="who" id="who"></div>
+        <div class="top bar"><h2>${tr('Salon', 'Room')}</h2><span class="code">${esc(room.code)}</span><button class="g" data-act="copycode">${tr('Copier', 'Copy')}</button><span class="spacer"></span><div class="who" id="who"></div>
           <button class="g" data-act="opts">${tr('Réglages', 'Settings')}</button><button class="g" data-act="quit">${tr('Quitter', 'Leave')}</button></div>
         <div class="tools">
           <input id="search" placeholder="${tr('Chercher un jeu', 'Search a game')}" value="${esc(filter)}">
@@ -329,7 +366,7 @@
       .sort((a, b) => !!b.fav - !!a.fav || a.name.localeCompare(b.name));
     const html = games.map(g => {
       const ex = g.bosses.filter(b => mine.has(g.appid + ':' + b)).length;
-      return `<div class="tile ${room.selected.includes(g.appid) ? 'sel' : ''}" ${host ? `data-act="toggle" tabindex="0"` : ''} data-id="${esc(g.appid)}">
+      return `<div class="tile ${room.selected.includes(g.appid) ? 'sel' : ''}" data-act="${host ? 'toggle' : 'bosses'}" tabindex="0" data-id="${esc(g.appid)}">
         <img src="${art(g)}" alt="" decoding="async">
         <span class="ex" title="${ex ? esc(`${ex} ${tr(ex > 1 ? 'boss exclus' : 'boss exclu', ex > 1 ? 'bosses excluded' : 'boss excluded')}`) : ''}">${g.bosses.length - ex}${ex ? '/' + g.bosses.length : ''} ${tr('boss', 'bosses')}</span>
         <span class="n">${esc(g.name)}</span>
@@ -399,10 +436,10 @@
     const g = gameOf(id);
     if (!g) return;
     const ex = new Set(settings.excluded), path = settings.paths?.[g.appid], sv = settings.saves?.[g.appid] || {}, gid = esc(g.appid);
-    const byHost = new Set(myId !== HOST && room?.players?.[HOST]?.excluded || []); // a guest can't put back what the host took out
-    modal(`<h2>${esc(g.name)}</h2><p class="dim">${tr('Coche les boss que tu peux faire. Les autres ne te seront jamais tirés.', 'Tick the bosses you can do. The others will never be drawn for you.')}</p>
-      <div class="row" style="margin:8px 0"><button class="g" data-act="exall" data-id="${gid}">${tr('Tout cocher', 'Tick all')}</button><button class="g" data-act="exnone" data-id="${gid}">${tr('Tout décocher', 'Untick all')}</button></div>
-      ${g.bosses.map(b => { const k = g.appid + ':' + b, host = byHost.has(k); return `<div class="boss${host ? ' off' : ''}"><label><input type="checkbox" data-ex="${esc(k)}" ${ex.has(k) || host ? '' : 'checked'} ${host ? 'disabled' : ''}><img class="bthumb" data-k="${esc(k)}" src="${esc(imgFor(g, b))}" alt=""> ${esc(b)}${host ? ` <small class="dim">${tr('(retiré par l\'hôte)', '(removed by the host)')}</small>` : ''}</label>
+    const guest = role === 'guest', off = new Set(room?.players?.[HOST]?.excluded || []), on = room?.selected.includes(g.appid); // a guest only sees what the host ticked, and can ask
+    modal(`<h2>${esc(g.name)}</h2><p class="dim">${guest ? tr('Seul l\'hôte peut décocher. Tu peux lui proposer : tout le salon verra ta proposition.', 'Only the host can untick. You can suggest it: the whole room will see it.') : tr('Les boss décochés ne sortiront pour personne dans le salon.', 'Unticked bosses are not drawn for anyone in the room.')}</p>
+      <div class="row" style="margin:8px 0">${guest ? (on ? `<button class="g" data-act="ask" data-id="${gid}">${tr('Proposer de décocher ce jeu', 'Suggest unticking this game')}</button>` : `<span class="dim">${tr('Ce jeu n\'est pas coché.', 'This game is not ticked.')}</span>`) : `<button class="g" data-act="exall" data-id="${gid}">${tr('Tout cocher', 'Tick all')}</button><button class="g" data-act="exnone" data-id="${gid}">${tr('Tout décocher', 'Untick all')}</button>`}</div>
+      ${g.bosses.map(b => { const k = g.appid + ':' + b, gone = guest && off.has(k); return `<div class="boss${gone ? ' off' : ''}"><label><input type="checkbox" data-ex="${esc(k)}" ${(guest ? off : ex).has(k) ? '' : 'checked'} ${guest ? 'disabled' : ''}><img class="bthumb" data-k="${esc(k)}" src="${esc(imgFor(g, b))}" alt=""> ${esc(b)}${gone ? ` <small class="dim">${tr('(retiré par l\'hôte)', '(removed by the host)')}</small>` : ''}</label>${guest && on && !gone ? `<button class="g mini" data-act="ask" data-id="${gid}" data-boss="${esc(b)}">${tr('Proposer de décocher', 'Suggest unticking')}</button>` : ''}
         <span class="spacer"></span><select class="tier t-${tierOf(g, b)}" data-tier="${esc(g.appid + ':' + b)}" aria-label="${tr('Difficulté de', 'Difficulty of')} ${esc(b)}">${[['normal', 'Normal'], ['hard', tr('Difficile', 'Hard')], ['impossible', 'Impossible']].map(([v, l]) => `<option value="${v}" ${tierOf(g, b) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${sv.dir ? `<button class="g mini ${sv.bosses?.[b] ? 'set' : ''}" data-act="picksave" data-id="${gid}" data-boss="${esc(b)}" title="${esc(sv.bosses?.[b] || '')}">${sv.bosses?.[b] ? tr('Sauvegarde ✓', 'Save ✓') : tr('Sauvegarde…', 'Save…')}</button>` : ''}</div>`; }).join('')}
       <h3 class="sub">${tr('Lancer ce jeu', 'Launching this game')}</h3>
       <label for="gurl">${tr('Lien navigateur (le jeu s\'ouvre sur ce site)', 'Browser link (the game opens on this website)')}</label>
@@ -663,7 +700,7 @@
   let loadoutPick = null; // resolves the open choice (weapon class, then gear)
   const EL = { fire: ['Feu', 'Fire'], water: ['Eau', 'Water'], ice: ['Glace', 'Ice'], thunder: ['Foudre', 'Thunder'], dragon: ['Dragon', 'Dragon'], poison: ['Poison', 'Poison'], paralysis: ['Paralysie', 'Paralysis'], sleep: ['Sommeil', 'Sleep'], blast: ['Explosion', 'Blast'] };
   const gearView = g => `<div class="gear"><figure class="weapon"><img src="${esc(g.weapon.img)}" alt=""><figcaption><b>${esc(g.weapon.name)}</b>
-      <span>${tr('Attaque', 'Attack')} ${g.weapon.attack}${g.weapon.affinity ? ` · ${tr('Affinité', 'Affinity')} ${g.weapon.affinity} %` : ''}${g.weapon.el ? ` · ${tr(...EL[g.weapon.el])}` : ''}</span></figcaption></figure>
+      <span>${tr('Attaque', 'Attack')} ${g.weapon.attack}${g.weapon.affinity ? ` · ${tr('Affinité', 'Affinity')} ${g.weapon.affinity} %` : ''}${g.weapon.ammo ? ` · ${tr('tire des munitions de glace', 'use freeze ammo')}` : g.weapon.el ? ` · ${tr(...EL[g.weapon.el])}` : ''}</span></figcaption></figure>
     ${g.armor.map(p => `<figure><img class="${p.whole ? 'p-' + p.part : ''}" src="${esc(p.img)}" alt=""><figcaption><span>${esc(p.label)}</span>${esc(p.name)}</figcaption></figure>`).join('')}</div>
     <ul class="jewels">${g.jewels.map(j => `<li><img src="${esc(g.jewelImg)}" alt=""><div>${esc(j.name)}<span>${esc(j.skill)}</span></div></li>`).join('')}</ul>`;
   const choose = html => new Promise(res => {
@@ -691,7 +728,7 @@
         if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
         Object.assign(pr, g);
       } else {
-        const choices = await api.drawGear(b.appid, b.name, cls);
+        const choices = await api.drawGear(b.appid, b.name, cls, JSON.stringify([p.fails, p.index, p.slots.map(s => s.name)])); // this attempt: a new one draws again
         const i = await chooseLoadout(b.name, choices);
         if (i == null) return;
         gear = choices[i];
@@ -734,6 +771,9 @@
       case 'create': return create();
       case 'join': return join();
       case 'opts': return opts();
+      case 'copycode': return navigator.clipboard.writeText(room.code).then(() => toast(tr('Code copié.', 'Code copied.')), () => toast(tr('Copie impossible.', 'Could not copy.')));
+      case 'ask': act({ a: 'ask', appid: id, boss: el.dataset.boss }); el.disabled = true; return toast(tr('Proposition envoyée à l\'hôte.', 'Suggestion sent to the host.'));
+      case 'askyes': case 'askno': return act({ a: 'answer', id: el.dataset.ask, ok: el.dataset.act === 'askyes' });
       case 'updlater': updLater = true; return showUpdate();
       case 'setup': return setupModal();
       case 'lang': settings.lang = settings.lang === 'en' ? 'fr' : 'en'; save(); return home();
