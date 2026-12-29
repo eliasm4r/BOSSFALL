@@ -28,6 +28,9 @@ namespace BossFall
 
 		string Dir => Path.Combine(Paths.PluginPath, "BossFall");
 
+		int seed; // from the app: the same gear for a whole attempt
+		void Seed() { if (seed != 0) UnityEngine.Random.InitState(seed); }
+
 		void Awake()
 		{
 			inst = this;
@@ -37,6 +40,7 @@ namespace BossFall
 			File.Delete(req); // consumed once
 			boss = Str(json, "boss");
 			autotest = Str(json, "autotest");
+			int.TryParse(Num(json, "seed"), out seed);
 			if (long.TryParse(Num(json, "until"), out long until) && Now() > until) { Logger.LogInfo("request expired"); return; }
 			if (boss == null || !Fights.All.TryGetValue(boss, out fight)) { Logger.LogWarning("unknown boss " + boss); return; }
 			Active = true;
@@ -62,7 +66,9 @@ namespace BossFall
 				if (gm.GameState != GlobalEnums.GameState.MAIN_MENU && autotest == null) return;
 				started = true;
 				gm.playerData = PlayerData.CreateNewSingleton(false);
+				Seed();
 				Loadout.Give(gm.playerData, boss);
+				UnityEngine.Random.InitState(Environment.TickCount); // the fight itself stays random
 				if (boss == "Lost Lace") gm.playerData.EncounteredLostLace = true; // the first meeting is a long scene; the rematch starts at once
 				Logger.LogInfo("loading " + fight.Scene + " @" + fight.Gate);
 				gm.ContinueGame(); // respawn point is redirected to the arena door (Hooks.Respawn)

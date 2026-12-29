@@ -32,6 +32,9 @@ namespace BossFall
 
 		string Dir { get { return Path.Combine(Paths.PluginPath, "BossFall"); } }
 
+		int seed; // from the app: the same gear for a whole attempt
+		void Seed() { if (seed != 0) UnityEngine.Random.InitState(seed); }
+
 		void Awake()
 		{
 			inst = this;
@@ -41,6 +44,7 @@ namespace BossFall
 			File.Delete(req); // consumed once
 			boss = Str(json, "boss");
 			autotest = Str(json, "autotest");
+			int.TryParse(Num(json, "seed"), out seed);
 			if (autotest != null) { // self-test: silent from the very first frame (Wwise ignores Unity's AudioListener)
 				AudioListener.volume = 0f;
 				new Harmony("bossfall.gungeon.mute").PatchAll(typeof(Mute));
@@ -88,7 +92,9 @@ namespace BossFall
 			if (!armed && p.IsInputOverridden && wait < 10f) return;
 			if (!armed) {
 				armed = true;
+				Seed();
 				Loadout.Give(p, fight.Stage);
+				UnityEngine.Random.InitState(Environment.TickCount); // the fight itself stays random
 				p.OnRealPlayerDeath += _ => Report(false);
 				// Start in the room just before the boss door, not at the floor's elevator.
 				foreach (var r in gm.Dungeon.data.rooms)
@@ -130,6 +136,7 @@ namespace BossFall
 		IEnumerator StartRun()
 		{
 			var gm = GameManager.Instance;
+			Seed();
 			string who = Characters[UnityEngine.Random.Range(0, Characters.Length)];
 			Logger.LogInfo("starting " + who + " on " + fight.Flow);
 			GameManager.PlayerPrefabForNewGame = (GameObject)BraveResources.Load(who);

@@ -15,7 +15,7 @@
     <Reference Include="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="$(Managed)\UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="$(Managed)\PlayMaker.dll" Private="false" />
-    <Reference Include="E:\BossRush\src\mods\bepinex\BepInEx\core\BepInEx.dll" Private="false" />
-    <Reference Include="E:\BossRush\src\mods\bepinex\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="E:\BossFall\src\mods\bepinex\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="E:\BossFall\src\mods\bepinex\BepInEx\core\0Harmony.dll" Private="false" />
   </ItemGroup>
 </Project>

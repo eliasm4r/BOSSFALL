@@ -106,7 +106,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
   if not b or (req["until"] and os and os.time and os.time() > req["until"]) then mod:RemoveData(); return end
   mod:RemoveData()
   job, active, activeName = b, b, req.boss
-  local rng = RNG(); rng:SetSeed(Random() + 1, 35)
+  local rng = RNG(); rng:SetSeed(req.seed or Random() + 1, 35) -- the app's number: the same gear for a whole attempt
   local p = Isaac.GetPlayer(0)
   local who = CHARACTERS[rng:RandomInt(#CHARACTERS) + 1]
   p:ChangePlayerType(who)

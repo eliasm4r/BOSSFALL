@@ -169,6 +169,19 @@ test('Cuphead: installs BepInEx + plugin, writes the request, reads the result o
   assert.strictEqual(exeOf('268910'), null); // the plugin closes the game
 });
 
+test('one attempt = one seed: the same gear at every launch, another attempt draws again', () => {
+  const { randOf, erRequest, dsrRequest, sekiroRequest } = require('../src/prep.js');
+  const game = tmp(); fs.writeFileSync(path.join(game, 'Cuphead.exe'), '');
+  const ctx = pc({ 268910: game });
+  prepareBoss({ ...ctx, seed: 1234 }, '268910', 'The Devil');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(game, 'BepInEx', 'plugins', 'BossFall', 'request.json'), 'utf8')).seed, 1234);
+  for (const make of [r => erRequest('Godrick the Grafted', r), r => dsrRequest('Taurus Demon', r), r => sekiroRequest('Gyoubu Oniwa', r)]) {
+    const gear = seed => make(randOf({ seed })).split('\n').filter(l => !l.startsWith('until')).join('\n');
+    assert.strictEqual(gear(7), gear(7));
+    assert.ok(new Set([1, 2, 3, 4, 5, 6].map(gear)).size > 1);
+  }
+});
+
 test('Cuphead: a BepInEx already there (player\'s own mods) is not overwritten', () => {
   const game = tmp(); fs.writeFileSync(path.join(game, 'Cuphead.exe'), '');
   fs.mkdirSync(path.join(game, 'BepInEx', 'core'), { recursive: true });
@@ -438,4 +451,12 @@ test('Sekiro: every boss has its own reflection, three different tools; the real
   fs.writeFileSync(path.join(game, 'dinput8.dll'), 'SOMEONE ELSE');
   assert.throws(() => prepareBoss(ctx, '814380', 'Gyoubu Oniwa'), /autre mod/);
   assert.strictEqual(fs.readFileSync(path.join(game, 'dinput8.dll'), 'utf8'), 'SOMEONE ELSE');
+});
+
+test('health bar: a half-written or empty hp.txt is ignored', () => {
+  const { readHp } = require('../src/hpbar.js'), f = path.join(tmp(), 'hp.txt');
+  assert.strictEqual(readHp(f), null);
+  for (const bad of ['', '100 200 0 0 19', '0 0 0 0 1920 1080 1 5 .']) { fs.writeFileSync(f, bad); assert.strictEqual(readHp(f), null, bad); }
+  fs.writeFileSync(f, '100 200 -1920 0 1920 1080 0 5 .');
+  assert.deepStrictEqual(readHp(f), { hp: 100, max: 200, x: -1920, y: 0, width: 1920, height: 1080, front: false, pid: 5 });
 });

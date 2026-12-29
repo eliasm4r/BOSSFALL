@@ -7,8 +7,6 @@ namespace BossFall
 	// Random guns, items and hearts balanced for the boss's floor, like a run that got there.
 	public static class Loadout
 	{
-		static readonly System.Random rng = new System.Random();
-
 		// Item qualities found by then: early floors D/C, late floors B/A/S.
 		static Q[] Qualities(int stage)
 		{
@@ -21,6 +19,7 @@ namespace BossFall
 		public static void Give(PlayerController p, int stage)
 		{
 			var q = Qualities(stage);
+			var rng = new System.Random(Random.Range(0, int.MaxValue));
 			var taken = new List<int>();
 			int guns = 1 + stage / 2 + Random.Range(0, 2), items = stage + Random.Range(0, 2);
 			for (int i = 0; i < guns; i++) {

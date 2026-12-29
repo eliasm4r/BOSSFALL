@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>BOSSFALL HP</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:">
+<style>
+/* The monster's health over the game (src/hpbar.js opens this page). 1u = 1/720 of the game's height; the page is 540u x 130u. */
+@font-face{font-family:Cinzel;font-weight:400 900;src:url(fonts/cinzel.woff2)}
+@font-face{font-family:Inter;font-weight:100 900;src:url(fonts/inter.woff2)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0000}
+#k{--u:calc(100vh/130);--v:1;position:absolute;left:50%;top:calc(14*var(--u));width:calc(470*var(--u));height:calc(92*var(--u));margin-left:calc(-235*var(--u));filter:drop-shadow(0 calc(6*var(--u)) calc(14*var(--u)) #000c)}
+.plate{position:absolute;inset:calc(8*var(--u)) 0 calc(8*var(--u)) calc(40*var(--u));background:#e0102a;clip-path:polygon(0 0,100% 0,calc(100% - 26*var(--u)) 100%,0 100%)}
+.plate::before{content:"";position:absolute;inset:calc(1.5*var(--u));clip-path:inherit;background:radial-gradient(90% 160% at 100% 0,#5c0716 0,#0000 60%),linear-gradient(100deg,#070405,#1b080c 70%,#2b0a11)}
+/* portrait: a diamond that sticks out of the plate */
+.face{position:absolute;left:calc(9*var(--u));top:calc(15*var(--u));width:calc(62*var(--u));height:calc(62*var(--u));transform:rotate(45deg);background:#0a0506;border:calc(2*var(--u)) solid #ff3049;outline:calc(1*var(--u)) solid #5a0c18;outline-offset:calc(3*var(--u));overflow:hidden;box-shadow:0 0 calc(18*var(--u)) #e0102a88}
+.face img{position:absolute;inset:-22%;width:144%;height:144%;object-fit:cover;transform:rotate(-45deg);filter:contrast(1.15) saturate(1.1)}
+.face::after{content:"";position:absolute;inset:0;background:linear-gradient(-45deg,#e0102a88,#0000 55%)}
+.name{position:absolute;left:calc(104*var(--u));top:calc(14*var(--u));font:800 calc(25*var(--u))/1.1 Cinzel,serif;letter-spacing:.03em;white-space:nowrap;background:linear-gradient(#fff 30%,#f1a3ac);-webkit-background-clip:text;color:transparent}
+.pct{position:absolute;right:calc(26*var(--u));top:calc(11*var(--u));font:900 calc(31*var(--u))/1 Cinzel,serif;color:#fff;text-shadow:0 0 calc(14*var(--u)) #ff2a45,0 calc(2*var(--u)) 0 #5a0712;font-variant-numeric:tabular-nums}.pct small{font-size:.55em;color:#ff8c9a}
+.hp{position:absolute;left:calc(104*var(--u));right:calc(140*var(--u));bottom:calc(12.5*var(--u));font:600 calc(11.5*var(--u))/1 Inter,sans-serif;color:#cfb9bd;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{position:absolute;left:calc(98*var(--u));right:calc(22*var(--u));top:calc(47*var(--u));height:calc(15*var(--u));background:#000;clip-path:polygon(calc(6*var(--u)) 0,100% 0,calc(100% - 6*var(--u)) 100%,0 100%)}
+.bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--v))}
+.bar .lost{background:linear-gradient(#fff3d0,#ffb45e);transition:transform .8s .4s cubic-bezier(.6,0,.2,1)}
+.bar .life{background:linear-gradient(#ff7486 0,#f01a38 38%,#a30620 62%,#6d0315);transition:transform .1s}
+.bar .lava{overflow:hidden;clip-path:inset(0 calc(100% - 100%*var(--v)) 0 0);transform:none}
+.bar .lava::before{content:"";position:absolute;inset:0 -60%;background:repeating-linear-gradient(115deg,#0000 0 4%,#ffb0a033 6%,#0000 9% 14%);animation:flow 5s linear infinite}
+.bar .cut{background:repeating-linear-gradient(90deg,#0000 0 calc(10% - 1.5px),#120306 calc(10% - 1.5px) 10%);transform:none}
+.tip{position:absolute;top:calc(41*var(--u));height:calc(27*var(--u));width:calc(3*var(--u));left:calc(98*var(--u) + 350*var(--u)*var(--v));background:#fff;border-radius:9px;box-shadow:0 0 calc(8*var(--u)) calc(2*var(--u)) #ff4a5e,0 0 calc(22*var(--u)) calc(5*var(--u)) #e0102a;transition:left .1s}
+.sp{position:absolute;width:calc(3*var(--u));height:calc(3*var(--u));border-radius:50%;background:#ffc27a;box-shadow:0 0 calc(5*var(--u)) #ff5a2a;pointer-events:none}
+.dmg{position:absolute;font:900 calc(21*var(--u))/1 Cinzel,serif;color:#ffe2b0;text-shadow:0 0 calc(8*var(--u)) #ff5a2a,0 1px 2px #000;pointer-events:none}
+#k.low .plate{animation:beat .9s ease-in-out infinite}#k.low .face{animation:glow .9s ease-in-out infinite}
+.dead{position:absolute;left:calc(98*var(--u));right:calc(30*var(--u));top:calc(20*var(--u));text-align:center;font:900 calc(43*var(--u))/1.2 Cinzel,serif;letter-spacing:.16em;color:#fff;text-shadow:0 0 calc(20*var(--u)) #ff2a45;opacity:0}
+#k.over .name,#k.over .pct,#k.over .hp,#k.over .bar,#k.over .tip{opacity:0;transition:opacity .25s}#k.over .face img{filter:grayscale(1) brightness(.45)}#k.over .dead{animation:slam .5s .2s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes flow{to{transform:translateX(28%)}}@keyframes beat{50%{background:#ff6a7b}}@keyframes glow{50%{box-shadow:0 0 calc(34*var(--u)) #ff2a45}}
+@keyframes slam{from{opacity:0;transform:scale(2.4)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+</style></head><body>
+<div id="k"><div class="plate"></div><div class="face"><img alt=""></div><div class="name"></div><div class="pct"></div>
+<div class="bar"><i class="lost"></i><i class="life"></i><i class="lava"></i><i class="cut"></i></div><div class="tip"></div><div class="hp"></div><div class="dead"></div></div>
+<script src="hpbar-page.js"></script></body></html>

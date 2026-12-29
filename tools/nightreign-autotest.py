@@ -53,7 +53,7 @@ def run(arg):
         try: result = json.load(open(DIR + '/result.json', encoding='utf-8'))
         except OSError: result = None
         given = re.findall(r'(weapon|talisman|item) \d+.*: (\d)\n', log())
-        good = there and there[1] == '15' and result == {end: boss} and len(given) == len(NR['heroes'][int(hero)]['hands']) + 5 and all(g[1] == '1' for g in given)
+        good = 'training mode: 0' in log() and re.search(r'stays lost: 1 .*level 15', log()) and there and there[1] == '15' and result == {end: boss} and len(given) == len(NR['heroes'][int(hero)]['hands']) + 5 and all(g[1] == '1' for g in given)
         print('OK  ' if good else 'FAIL', arg, NR['heroes'][int(hero)]['en'], f'| {took} s |', there[0] if there else log().strip().split('\n')[-1], f'| {len(given)} given | result', result, flush=True)
     finally: subprocess.run(['taskkill', '/F', '/IM', 'nightreign.exe'], capture_output=True); time.sleep(3)
 

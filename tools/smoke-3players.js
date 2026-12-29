@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const OUT = __dirname;
 app.on('web-contents-created', (_e, wc) => wc.setAudioMuted(true)); // tests stay silent
-require('E:/BossRush/main.js');
+require('E:/BossFall/main.js');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const js = (w, code) => w.webContents.executeJavaScript(code, true);
@@ -15,8 +15,8 @@ try { fs.unlinkSync(path.join(OUT, 'code.txt')); } catch {}
 app.whenReady().then(async () => {
   await wait(1500);
   const A = BrowserWindow.getAllWindows()[0];
-  const B = new BrowserWindow({ width: 1440, height: 900, webPreferences: { preload: 'E:/BossRush/preload.js', contextIsolation: true } });
-  await B.loadFile('E:/BossRush/src/index.html');
+  const B = new BrowserWindow({ width: 1440, height: 900, webPreferences: { preload: 'E:/BossFall/preload.js', contextIsolation: true } });
+  await B.loadFile('E:/BossFall/src/index.html');
   for (const w of [A, B]) w.webContents.on('console-message', (_e, _l, msg) => log('console', msg));
   await wait(1500);
   await shot(A, 's1-home.png');

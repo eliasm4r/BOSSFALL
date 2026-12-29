@@ -1,7 +1,7 @@
 // Downloads Steam header + library art for every Steam game into src/covers (shipped with the app).
 const fs = require('fs');
-const db = require('E:/BossRush/src/bosses.json');
-const dir = 'E:/BossRush/src/covers';
+const db = require('E:/BossFall/src/bosses.json');
+const dir = 'E:/BossFall/src/covers';
 fs.mkdirSync(dir, { recursive: true });
 (async () => {
   let ok = 0, miss = [];

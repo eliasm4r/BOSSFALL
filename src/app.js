@@ -717,22 +717,23 @@
     const p = room?.race?.players[myId];
     if (!p || p.index >= (room.race.n || 5)) return;
     const b = p.slots[p.index], g = gameOf(b.appid);
-    const pr = await api.prepareBoss(b.appid, b.name);
+    const attempt = JSON.stringify([p.fails, p.index, p.slots.map(s => s.name)]); // closed or cancelled and opened again: the same gear
+    const pr = await api.prepareBoss(b.appid, b.name, attempt);
     if (!pr.ok) return toast(pr.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
     let gear = null;
     if (pr.classes) { // MH World: a weapon class, then 1 of the gear sets drawn; the mod equips it, or it stays on screen to equip by hand
       const cls = await chooseClass(b.name, pr.classes, pr.hero);
       if (cls == null) return;
       if (pr.hero) { // Nightreign: the gear is drawn for that Nightfarer, then the game starts
-        const g = await api.pickGear(b.appid, b.name, cls);
+        const g = await api.pickGear(b.appid, b.name, cls, attempt);
         if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
         Object.assign(pr, g);
       } else {
-        const choices = await api.drawGear(b.appid, b.name, cls, JSON.stringify([p.fails, p.index, p.slots.map(s => s.name)])); // this attempt: a new one draws again
+        const choices = await api.drawGear(b.appid, b.name, cls, attempt);
         const i = await chooseLoadout(b.name, choices);
         if (i == null) return;
         gear = choices[i];
-        const g = pr.inGame ? await api.pickGear(b.appid, b.name, i) : { ok: true };
+        const g = pr.inGame ? await api.pickGear(b.appid, b.name, i, attempt) : { ok: true };
         if (!g.ok) return toast(g.error + tr(' — jeu non lancé.', ' — game not launched.'), 7000);
       }
     }

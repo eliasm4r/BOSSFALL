@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 app.setPath('userData', require('fs').mkdtempSync(path.join(os.tmpdir(), 'bossfall-tiers-')));
 app.on('web-contents-created', (_e, wc) => wc.setAudioMuted(true));
-require('E:/BossRush/main.js');
+require('E:/BossFall/main.js');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const js = (w, code) => w.webContents.executeJavaScript(code, true);
@@ -23,8 +23,8 @@ const check = (what, got, want) => { console.log(`[tiers] ${what}: ${got} (want 
 app.whenReady().then(async () => {
   await wait(1500);
   const A = BrowserWindow.getAllWindows()[0];
-  const B = new BrowserWindow({ show: false, width: 1440, height: 900, webPreferences: { preload: 'E:/BossRush/preload.js', contextIsolation: true } });
-  await B.loadFile('E:/BossRush/src/index.html');
+  const B = new BrowserWindow({ show: false, width: 1440, height: 900, webPreferences: { preload: 'E:/BossFall/preload.js', contextIsolation: true } });
+  await B.loadFile('E:/BossFall/src/index.html');
   await wait(1500);
   await js(A, `document.querySelector('#name').value='Hote'; document.querySelector('[data-act=create]').click()`);
   let code;

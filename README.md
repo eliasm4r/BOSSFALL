@@ -49,7 +49,7 @@ game, and BOSSFALL sees the win or the death by itself.
 <td><b>🔥 Hard and impossible bosses</b><br>Tag bosses by difficulty, race the hard ones only, and enjoy the summon when an impossible one comes up.</td>
 </tr>
 <tr>
-<td><b>📚 12 games, over 180 bosses</b><br>With a picture for each boss. Add your own games too.</td>
+<td><b>📚 13 games, over 190 bosses</b><br>With a picture for each boss. Add your own games too.</td>
 <td><b>🗂️ Knows your library</b><br>Reads your Steam library to tick the games you own and find where they are installed.</td>
 </tr>
 <tr>
@@ -124,7 +124,7 @@ yourself and press **Beaten** or **Failed**.
 | Elden Ring Nightreign (1.3.3, offline) | ✅ straight into the arena of day 3 | ✅ pick your Nightfarer: level 15, weapons of their kind, talismans, items | ✅ |
 | Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
 | Sekiro: Shadows Die Twice (offline) | ✅ | ✅ | ✅ |
-| Monster Hunter: World (offline) | ✅ in the arena, or the boss's own lair | ✅ pick a weapon class, then 1 of 3 sets, worn in game, with a full pouch and a meal | ✅ |
+| Monster Hunter: World (offline) | ✅ in the arena, or the boss's own lair | ✅ pick a weapon class, then 1 of 3 sets, worn in game, with a full pouch and a meal, plus the monster's health bar (not in exclusive fullscreen) | ✅ |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
 
 ## FAQ

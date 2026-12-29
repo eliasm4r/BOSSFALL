@@ -25,6 +25,7 @@ namespace BossFall
 
 		internal static Fight Current;     // the fight being set up / played
 		internal static string Autotest;   // "win" / "lose": the app's self-test kills the boss / the player
+		internal static int Seed;          // from the app: the same gear for a whole attempt
 		static int menuStep, menuWait;
 		static string runWorld;
 
@@ -54,6 +55,7 @@ namespace BossFall
 				if (r.TryGetProperty("until", out var until) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() > until.GetInt64()) return false;
 				string boss = r.GetProperty("boss").GetString();
 				if (!Fights.All.TryGetValue(boss, out Current)) { Log("unknown boss " + boss); return false; }
+				Seed = r.TryGetProperty("seed", out var sd) ? sd.GetInt32() : 0;
 				Autotest = r.TryGetProperty("autotest", out var a) ? a.GetString() : null;
 				if (Autotest != null) {
 					// The self-test must not disturb whoever uses the PC: silent and minimized
@@ -196,7 +198,10 @@ namespace BossFall
 					Main.dayTime = false; Main.time = 0; // night: most bosses flee by day, Empress kills by day
 					Main.bloodMoon = false; Main.eclipse = false;
 					Main.GameMode = GameModeID.Expert; // one notch above the template's Normal (user's rule)
+					var rand = Main.rand;
+					if (BossFall.Seed != 0) Main.rand = new Terraria.Utilities.UnifiedRandom(BossFall.Seed); // the weapons' modifiers use Main.rand too
 					Gear.Give(plr, f, Main.rand);
+					Main.rand = rand;
 					var spot = Places.Find(f.Place);
 					if (spot.HasValue) {
 						Arena.Build(spot.Value, f.Place); // always an arena (user's rule)

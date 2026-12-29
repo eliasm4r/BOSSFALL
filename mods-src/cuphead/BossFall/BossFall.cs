@@ -26,6 +26,9 @@ namespace BossFall
 
 		string Dir { get { return Path.Combine(Paths.PluginPath, "BossFall"); } }
 
+		int seed; // from the app: the same gear for a whole attempt
+		void Seed() { if (seed != 0) UnityEngine.Random.InitState(seed); }
+
 		void Awake()
 		{
 			inst = this;
@@ -35,6 +38,7 @@ namespace BossFall
 			File.Delete(req); // consumed once
 			boss = Str(json, "boss");
 			autotest = Str(json, "autotest");
+			int.TryParse(Num(json, "seed"), out seed);
 			long until;
 			if (long.TryParse(Num(json, "until"), out until) && Now() > until) { Logger.LogInfo("request expired"); return; }
 			if (boss == null || !Fights.All.TryGetValue(boss, out fight)) { Logger.LogWarning("unknown boss " + boss); return; }
@@ -63,7 +67,9 @@ namespace BossFall
 				if (scene != "scene_slot_select" && !(autotest != null && scene == "scene_title")) return;
 				started = true;
 				if (fight.Dlc && !DLCManager.DLCEnabled()) { Logger.LogWarning("DLC not installed for " + boss); Active = false; return; }
+				Seed();
 				Loadout.Give(fight);
+				UnityEngine.Random.InitState(Environment.TickCount); // the fight itself stays random
 				Level.SetCurrentMode(Level.Mode.Normal);
 				Logger.LogInfo("loading " + fight.Level);
 				SceneLoader.LoadLevel(fight.Level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass, null);

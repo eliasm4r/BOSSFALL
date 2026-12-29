@@ -1,9 +1,9 @@
 // Re-resolves every boss picture (2 at a time), merged into the shipped cache (a miss keeps the old one).
 // A direct https URL in a game's "img" (bosses.json) is used as is.
-const { bossImage } = require('E:/BossRush/src/wiki.js');
-const db = require('E:/BossRush/src/bosses.json');
+const { bossImage } = require('E:/BossFall/src/wiki.js');
+const db = require('E:/BossFall/src/bosses.json');
 const fs = require('fs');
-const F = 'E:/BossRush/src/images.json';
+const F = 'E:/BossFall/src/images.json';
 (async () => {
   const out = JSON.parse(fs.readFileSync(F, 'utf8'));
   const jobs = db.filter(g => g.wiki).flatMap(g => g.bosses.map(b => [g.wiki, b, g.img?.[b] || b]));

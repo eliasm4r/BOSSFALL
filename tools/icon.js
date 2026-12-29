@@ -1,4 +1,4 @@
-// Renders the BOSSFALL icon (512x512 PNG with transparency) to E:/BossRush/build/icon.png
+// Renders the BOSSFALL icon (512x512 PNG with transparency) to E:/BossFall/build/icon.png
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const html = `<!DOCTYPE html><html><head><style>
@@ -25,8 +25,8 @@ app.whenReady().then(async () => {
   await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   await w.webContents.executeJavaScript('document.fonts.ready.then(() => new Promise(r => setTimeout(r, 800)))');
   const img = await w.webContents.capturePage({ x: 0, y: 0, width: 512, height: 512 });
-  fs.mkdirSync('E:/BossRush/build', { recursive: true });
-  fs.writeFileSync('E:/BossRush/build/icon.png', img.resize({ width: 512, height: 512 }).toPNG());
+  fs.mkdirSync('E:/BossFall/build', { recursive: true });
+  fs.writeFileSync('E:/BossFall/build/icon.png', img.resize({ width: 512, height: 512 }).toPNG());
   console.log('[icon] written', img.getSize());
   app.exit(0);
 });

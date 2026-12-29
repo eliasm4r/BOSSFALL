@@ -1,5 +1,5 @@
 // Runs under the packaged app (ELECTRON_RUN_AS_NODE): prepares a boss for Isaac + the 3 BepInEx games
-// in fake game folders, copying from inside app.asar, then compares every file with E:/BossRush/src/mods.
+// in fake game folders, copying from inside app.asar, then compares every file with E:/BossFall/src/mods.
 const fs = require('fs'), path = require('path');
 const [, , asar, root, srcMods] = process.argv;
 const prep = require(path.join(asar, 'src', 'prep.js'));

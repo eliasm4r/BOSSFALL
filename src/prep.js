@@ -20,7 +20,14 @@ function copyTree(src, dst, keep = () => true) {
 // The request only counts for a game launched from BOSSFALL: past this delay, a normal launch stays normal.
 const VALID_S = 15 * 60;
 // noAchievements (Settings): the mods then keep the game from unlocking Steam achievements during the fight.
-const request = (boss, ctx) => JSON.stringify({ boss, until: Math.floor(Date.now() / 1000) + VALID_S, ...(ctx.noAchievements && { noAchievements: 1 }) });
+const request = (boss, ctx) => JSON.stringify({ boss, until: Math.floor(Date.now() / 1000) + VALID_S, ...(ctx.seed && { seed: ctx.seed }), ...(ctx.noAchievements && { noAchievements: 1 }) });
+// ctx.seed: one number per attempt, so a game closed and started again gives the same gear (mulberry32).
+const randOf = ({ seed }) => seed ? () => {
+  let t = seed = (seed + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+} : Math.random;
 const noAch = ctx => ctx.noAchievements ? 'noachievements\n' : ''; // same, for the native mods
 
 // Does Steam say this DLC is installed? null when its file about the game cannot be read (game outside Steam's folders).
@@ -197,8 +204,7 @@ const gungeon = bepinex('Enter the Gungeon', 311690, 'EtG.exe', 'gungeon',
 // save made here, so the real save is never written. Once the player is in game it brings the boss back,
 // gives random gear and travels to the site of grace in front of the fight. Data: src/eldenring.json (tools/er-data.js).
 const ER = require('./eldenring.json');
-const ER_RANDOM = Math.random;
-function erRequest(boss, rand = ER_RANDOM, autotest = null) {
+function erRequest(boss, rand = Math.random, autotest = null) {
   const b = ER.bosses[boss];
   if (!b) return null;
   const pick = a => a[Math.floor(rand() * a.length)];
@@ -241,7 +247,7 @@ const eldenring = {
     fs.writeFileSync(path.join(f, 'config_eldenring.toml'), `[modengine]\ndebug = false\nexternal_dlls = ["${dll}"]\n\n[extension.mod_loader]\nenabled = false\nloose_params = false\nmods = []\n`);
   },
   prepare(ctx, boss, autotest) {
-    const req = erRequest(boss, ER_RANDOM, autotest);
+    const req = erRequest(boss, randOf(ctx), autotest);
     if (!req) return null; // not one of the bosses the mod knows: normal launch
     this.install(ctx);
     // Fresh copy of the player's progress for this fight; the game is pointed to it by the DLL.
@@ -323,7 +329,7 @@ const darksouls = {
     fs.mkdirSync(path.join(this.dir(ctx), 'BossFall'), { recursive: true });
   },
   prepare(ctx, boss, autotest) {
-    const req = dsrRequest(boss, Math.random, autotest);
+    const req = dsrRequest(boss, randOf(ctx), autotest);
     if (!req) return null;
     let copies = 0;
     const root = this.saves(ctx);
@@ -384,7 +390,7 @@ const sekiro = {
     fs.mkdirSync(path.join(this.dir(ctx), 'BossFall'), { recursive: true });
   },
   prepare(ctx, boss, autotest) {
-    const req = sekiroRequest(boss, Math.random, autotest);
+    const req = sekiroRequest(boss, randOf(ctx), autotest);
     if (!req) return null;
     let copies = 0;
     const root = this.saves(ctx);
@@ -491,7 +497,7 @@ const mhw = {
     if (!MHW.bosses[boss]) return null;
     const d = this.dir(ctx);
     const inGame = !!d && this.ours(d);
-    if (inGame) { this.install(ctx); for (const f of ['request.txt', 'result.json']) fs.rmSync(path.join(d, 'BossFall', f), { force: true }); }
+    if (inGame) { this.install(ctx); for (const f of ['request.txt', 'result.json', 'hp.txt']) fs.rmSync(path.join(d, 'BossFall', f), { force: true }); }
     return { classes: MHW.classes.map(c => ({ name: tr(c.fr, c.en), img: MHW.wiki + c.img })), manual: !inGame, inGame };
   },
   // The player chose a weapon class: 3 sets with 3 different weapons (when the class has that many).
@@ -509,6 +515,7 @@ const mhw = {
   // The player kept set i: the hunter will wear it.
   pick(ctx, boss, i) {
     fs.writeFileSync(path.join(this.dir(ctx), 'BossFall', 'request.txt'), `until ${Math.floor(Date.now() / 1000) + VALID_S}\nboss ${boss}\nset ${this.sets[i].join(' ')}\nquest ${MHW_QUESTS[boss].join(' ')}\n${noAch(ctx)}`);
+    return { hpFile: path.join(this.dir(ctx), 'BossFall', 'hp.txt') }; // the mod writes the monster's health there (src/hpbar.js)
   },
   result(ctx, boss) { const d = this.dir(ctx); return d && readResult(path.join(d, 'BossFall', 'result.json'), boss); },
 };
@@ -569,7 +576,7 @@ const nightreign = {
     return { hero: true, classes: NR.heroes.slice(0, dlc ? 10 : 8).map(h => ({ name: tr(h.fr, h.en), img: h.img })) };
   },
   pick(ctx, boss, hero, autotest) {
-    const req = nrRequest(boss, hero, Math.random, autotest);
+    const req = nrRequest(boss, hero, randOf(ctx), autotest);
     if (!req) throw new Error(tr('personnage inconnu', 'unknown Nightfarer'));
     let copies = 0;
     const root = path.join(ctx.appData, 'Nightreign');
@@ -631,4 +638,4 @@ function setupCheck(ctx, wanted) {
   return missing;
 }
 
-module.exports = { setupCheck, darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, mhwWeapons, mhwRarity, MHW_QUESTS, nightreign, nrRequest, prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };
+module.exports = { randOf, setupCheck, darksouls, dsrRequest, sekiro, sekiroRequest, eldenring, erRequest, mhw, mhwLoadout, mhwWeapons, mhwRarity, MHW_QUESTS, nightreign, nrRequest, prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, syncKeys };

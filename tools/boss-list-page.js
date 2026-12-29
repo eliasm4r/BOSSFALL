@@ -1,7 +1,7 @@
-// Generates E:/BossRush/boss-difficiles.html: hard + impossible bosses with their picture.
+// Generates E:/BossFall/boss-difficiles.html: hard + impossible bosses with their picture.
 const fs = require('fs');
-const db = require('E:/BossRush/src/bosses.json');
-const imgs = require('E:/BossRush/src/images.json');
+const db = require('E:/BossFall/src/bosses.json');
+const imgs = require('E:/BossFall/src/images.json');
 const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const steam = g => typeof g.appid === 'number' ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/library_600x900.jpg` : '';
 const pic = (g, b) => imgs[g.wiki + '|' + (g.img?.[b] || b)] || g.cover || steam(g);
@@ -16,7 +16,7 @@ const rows = games.map(g => {
   return `<section><h2>${e(g.name)}${g.fav ? ' <i>★</i>' : ''}</h2><div class="grid">${imp.map(b => card(g, b, 'imp')).join('')}${hard.map(b => card(g, b, 'hard')).join('')}</div></section>`;
 }).join('\n');
 
-fs.writeFileSync('E:/BossRush/boss-difficiles.html', `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>BOSSFALL — Boss difficiles et impossibles</title>
+fs.writeFileSync('E:/BossFall/boss-difficiles.html', `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>BOSSFALL — Boss difficiles et impossibles</title>
 <style>
 body{margin:0;background:#050505;color:#e8dfe0;font:15px Inter,Segoe UI,sans-serif;padding:40px 5vw}
 h1{font:400 46px 'Cormorant Garamond',Georgia,serif;letter-spacing:.3em;margin:0 0 6px;color:#fff;text-shadow:0 0 24px #ff1a2e}

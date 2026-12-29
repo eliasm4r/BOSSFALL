@@ -157,6 +157,16 @@ static void Script(int group, int cmd, const void* args, size_t size) {
 	((void(*)(uintptr_t, float, void*))(g_base + 0x587470))(Ptr(Global(0x3C10D08) + 0x28), 0.02f, ins);
 	(*(void(***)(void*, int))ins)[0](ins, 0);
 }
+// Outside an expedition the game takes every place for the training ground: at each frame it gives the endless health, stamina and skills
+// chosen in the training options (8 bytes in the save data), unless the player wears effect 103420, as in the story's real fight in the Hold.
+static bool Training(uintptr_t player) { return Call(0x8262B0, &player) & 0xFF; }
+static void NoTraining(uintptr_t player) {
+	uintptr_t options = Ptr(Data() + 0xA8); if (options) memset((void*)(options + 0x1020), 0, 5), *(uint8_t*)(options + 0x1027) = 0;
+	if (!player || !Training(player)) return;
+	Call(0x1FC470); // the game's own function: with every option off, it takes back what it gave
+	Call(0x3C7FD0, player, 103420, 0);
+}
+static void SetLevel(int level) { uintptr_t me = Me(); Call(0x209E20, me, level); *(int*)(me + 0x10C) = level; Call(0x20DCD0, me); }
 static void SetFlag(int id, int on) { int a[3] = { 0, id, on }; Script(2003, 69, a, sizeof a); }
 
 struct Item { uint32_t id; uint8_t mid[0x44]; short count, one; int zero; uint8_t rest[0x40]; };
@@ -191,7 +201,7 @@ static void Result(const char* how) {
 }
 
 static void Step() { // on the game's own window thread, once per frame
-	static enum { TITLE, WARP, ARRIVE, GEAR, FIGHT, OVER } s = TITLE; static DWORD t, last, zero;
+	static enum { TITLE, WARP, ARRIVE, GEAR, FIGHT, OVER } s = TITLE; static DWORD t, last, zero, refill;
 	DWORD now = GetTickCount(); if (now - last < 50) return; last = now;
 	uintptr_t p = Player(), hp = p ? Health(p) : 0; int map = Map(p), life = 0; if (hp) Read(hp, &life);
 	const int arena = g_req.night == 7 ? 18 : 19;
@@ -205,7 +215,7 @@ static void Step() { // on the game's own window thread, once per frame
 		break; }
 	case WARP: {
 		uintptr_t me = Me(); int level = *(int*)(me + 0x68);
-		Call(0x202AA0, Data(), me, 50000 + 100 * (g_req.hero - 1)); Call(0x209E20, me, level); *(int*)(me + 0x10C) = level; Call(0x20DCD0, me);
+		Call(0x202AA0, Data(), me, 50000 + 100 * (g_req.hero - 1)); SetLevel(level);
 		for (int f : { 7510, 7511, 7512, 7513, 7516, 7522, 7523, 7530 }) SetFlag(f, 0); // a fight from before
 		*(uint8_t*)(Data() + 0xDF) = (uint8_t)g_req.night;
 		struct { uint8_t map[4]; int entry; } to = { { (uint8_t)arena }, arena * 1000000 + 2200 }; Script(2003, 93, &to, sizeof to);
@@ -216,10 +226,20 @@ static void Step() { // on the game's own window thread, once per frame
 		break;
 	case GEAR:
 		if (now - t < 1500) break; // the screen is still black
-		Give(); SetFlag(7510, 1); // what the arena's door does: the Nightlord wakes up when the player comes near
+		NoTraining(p); Give(); SetFlag(7510, 1); // what the arena's door does: the Nightlord wakes up when the player comes near
 		{ int bhp = 0, level = 0; Read(Health(Boss()), &bhp); Read(Me() + 0x68, &level); Log("in the arena: level %d, health %d, Nightlord %d", level, life, bhp); }
 		s = FIGHT; t = now; zero = 0; break;
 	case FIGHT:
+		if (life > 0) NoTraining(p);
+		// Leaving the training ground's rules also puts the player back to level 1.
+		if (int level = *(int*)(Me() + 0x68); life > 0 && level < 15) { SetLevel(15); refill = now; Log("level %d: back to 15", level); }
+		if (refill && life > 0 && now - refill > 200) { refill = 0; ((int*)hp)[0] = ((int*)hp)[1]; } // health, then its maximum
+		{ static bool said; if (!said && now - t > 2000 && hp) { said = true; Log("training mode: %d", Training(p)); } }
+		if (!g_req.autotest.empty() && hp) { // self-test: health taken away must stay away
+			static int left; int* h = (int*)hp;
+			if (!left && now - t > 3000) *h = left = *h / 2;
+			static bool told; if (!told && now - t > 11000) { told = true; Log("health lost stays lost: %d (%d, then %d of %d, level %d)", *h <= left, left, *h, h[1], *(int*)(Me() + 0x68)); }
+		}
 		if (Flag(7513) || Flag(7512)) { Result("done"); s = OVER; break; }
 		if (map == arena << 24 && hp && life > 0) zero = 0; else if (!zero) zero = now;
 		if (zero && now - zero > 2500) { Result("lost"); s = OVER; break; } // dead, or left the arena

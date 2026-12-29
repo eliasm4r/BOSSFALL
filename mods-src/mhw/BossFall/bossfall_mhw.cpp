@@ -338,7 +338,9 @@ static bool Borrow(uint8_t* q) {
 	for (int ofs : { 0xA0, 0xF4, 0x110 }) Int(to, ofs) = Int(from, ofs); // first monster: which, health and strength levels
 	return true;
 }
+static volatile float g_hp, g_max; // the monster's health, read in the game's thread, written for the app's health bar by Main
 static void Result(const char* how) {
+	if (!strcmp(how, "done")) g_hp = 0;
 	std::ofstream(g_dir + "\\result.json") << "{\"" << how << "\":\"" << g_req.boss << "\"}";
 	Log("result: %s", how);
 }
@@ -409,6 +411,7 @@ static void Frame() {
 		Log("in front of monster %d: %.0f away, health %.0f, stage %d, quests at %p", g_req.monster, sqrtf(x * x + z * z), Rd<float>(Rd<uint8_t*>(p, 0x7630), 0x60), stage, q);
 		at = Fight;
 	} else if (at == Fight) {
+		if (auto m = Monster()) { auto hp = Rd<uint8_t*>(m, 0x7670); g_max = Rd<float>(hp, 0x60); g_hp = Rd<float>(hp, 0x64); }
 		int state = Int(q, 0x38) == 3 ? q[0x29460] : Int(q, 0x54); // the first one when the game counts itself in a session
 		if (state != 3 && state != 5) return;
 		Result(state == 3 ? "done" : "lost");
@@ -423,7 +426,14 @@ static DWORD WINAPI Main(void*) {
 	if (!safe) { if (!g_req.autotest.empty()) TerminateProcess(GetCurrentProcess(), 1); return 0; }
 	if (!g_req.autotest.empty()) { if (!Mute()) { Log("cannot mute: closed"); TerminateProcess(GetCurrentProcess(), 1); } Log("muted"); SetEvent(g_muted); HookPresent(); PostMessageA(FakeActive(), WM_ACTIVATEAPP, 1, 0); PostMessageA(FakeActive(), WM_ACTIVATE, 1, 0); PostMessageA(FakeActive(), WM_SETFOCUS, 0, 0); }
 	g_ready = true;
+	SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the window's place in real pixels
 	for (int last = -1; ; Sleep(100)) {
+		// hp.txt, for the health bar the app draws over the game (src/hpbar.js reads it): written only when something changed.
+		if (HWND w = g_max > 0 ? FindWindowA("MT FRAMEWORK", nullptr) : nullptr) {
+			static std::string was; RECT r{}; POINT o{}; GetClientRect(w, &r); ClientToScreen(w, &o);
+			char line[160]; snprintf(line, sizeof line, "%d %d %d %d %d %d %d %lu .", (int)ceilf(g_hp), (int)ceilf(g_max), o.x, o.y, r.right, r.bottom, GetForegroundWindow() == w, GetCurrentProcessId());
+			if (was != line) { was = line; std::ofstream(g_dir + "\\hp.txt") << line; }
+		}
 		// The save is read at the start and again when the player picks "Start": the gear is put back until the hunter is in
 		// the village (from there the player may change it). A hunter's data is complete when its equipment box is numbered.
 		if (auto a = Rd<uint8_t*>(Rd<uint8_t*>(pUserData), 0xA8); g_req.gear && a && Stage() <= 0)

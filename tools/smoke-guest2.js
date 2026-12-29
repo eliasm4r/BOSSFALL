@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 app.setPath('userData', path.join(__dirname, 'guest2-data'));
 app.on('web-contents-created', (_e, wc) => wc.setAudioMuted(true)); // tests stay silent
-require('E:/BossRush/main.js');
+require('E:/BossFall/main.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 app.whenReady().then(async () => {
   await wait(1500);

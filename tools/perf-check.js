@@ -1,10 +1,10 @@
 // Frame-time probe (node_modules\electron\dist\electron.exe tools\perf-check.js): solo hard-only race with an impossible boss; prints long frames and long JS tasks per phase.
 // Window occlusion is switched off: a covered test window stops drawing and looks like a freeze.
 const { app, BrowserWindow } = require('electron'); const path = require('path');
-app.setPath('userData', path.join('E:/BossRush/tools', 'solo-data'));
+app.setPath('userData', path.join('E:/BossFall/tools', 'solo-data'));
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion'); app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.on('web-contents-created', (_e, wc) => wc.setAudioMuted(true)); // tests stay silent
-require('E:/BossRush/main.js');
+require('E:/BossFall/main.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 app.whenReady().then(async () => {
   await wait(6000);

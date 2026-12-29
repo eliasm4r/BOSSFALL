@@ -1,10 +1,12 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron');
 const path = require('path');
+const crypto = require('crypto');
 const fs = require('fs');
 const { resolveSteamId, ownedGames, commonAppids, findInstallDir } = require('./src/steam.js');
 const { prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, setupCheck } = require('./src/prep.js');
 const { execFileSync, execFile } = require('child_process');
 const { bossImage } = require('./src/wiki.js');
+const { startBar } = require('./src/hpbar.js');
 const { applySave } = require('./src/saves.js');
 const { setLang, tr } = require('./src/tr.js');
 
@@ -105,19 +107,29 @@ const gameDir = appid => { const p = readJson('settings.json', {}).paths?.[appid
 // AZERTY keyboards (French, Belgian, Luxembourg, Monaco): games get ZQSD instead of WASD.
 let azertyMemo;
 const azerty = () => azertyMemo ??= (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
-const prepCtx = () => ({ noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
+// Same attempt = same gear, whatever the number of launches. The salt: another gear the next time BOSSFALL opens.
+const salt = crypto.randomUUID();
+const prepCtx = attempt => ({ seed: attempt && crypto.createHash('sha1').update(salt + attempt).digest().readUInt32LE() % 0x7FFFFFFE + 1, noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
 // A game started by its own mod launcher (Elden Ring: Mod Engine 2); the command comes from prep.js, never from the page.
 function started({ run, ...r } = {}) {
   if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: !run.window, env: { ...process.env, ...run.env } }, () => {});
   return { ok: true, ...r, started: !!run };
 }
-ipcMain.handle('boss:prepare', (_, appid, boss) => {
+let stopBar = null; // the health bar over MH World
+ipcMain.handle('boss:prepare', (_, appid, boss, attempt) => {
   try {
-    return started(prepareBoss(prepCtx(), appid, boss) || {});
+    return started(prepareBoss(prepCtx(attempt), appid, boss) || {});
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('boss:draw', (_, appid, boss, cls, attempt) => drawGear(prepCtx(), appid, boss, cls, attempt));
-ipcMain.handle('boss:gear', (_, appid, boss, i) => { try { return started(pickGear(prepCtx(), appid, boss, i) || {}); } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('boss:gear', (_, appid, boss, i, attempt) => {
+  try {
+    const r = pickGear(prepCtx(attempt), appid, boss, i) || {};
+    stopBar?.(); stopBar = null;
+    if (r.hpFile) stopBar = startBar({ BrowserWindow, screen }, r.hpFile, { name: boss, img: loadImgCache()['monsterhunter|' + boss] || '', dead: tr('Vaincu', 'Slain'), unit: tr('PV', 'HP'), lang: tr('fr-FR', 'en-US') });
+    return started(r);
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('setup:status', () => setupStatus(prepCtx()));
 ipcMain.handle('setup:install', () => setupInstall(prepCtx()));
 ipcMain.handle('setup:check', (_, wanted) => setupCheck(prepCtx(), wanted.filter(g => /^\d+$/.test(g.appid)).map(g => ({ appid: String(g.appid), name: String(g.name) }))));
@@ -149,6 +161,7 @@ app.whenReady().then(() => {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }, // behind a fullscreen game the page still has to see the fight end
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.on('closed', () => stopBar?.()); // else the bar's window keeps the app open
   // after the page is up, so that looking for an update never delays the start
   const exe = process.env.BOSSFALL_EXE; // the file the player starts (build/bossfall.nsi)
   if (app.isPackaged && exe) win.webContents.once('did-finish-load', () => {

@@ -25,6 +25,9 @@ namespace BossFall
 		// BOSSFALL_DIR: the self-test keeps each fight in its own folder.
 		static readonly string Dir = Environment.GetEnvironmentVariable("BOSSFALL_DIR") ?? Path.Combine(Paths.PluginPath, "BossFall");
 
+		int seed; // from the app: the same gear for a whole attempt
+		void Seed() { if (seed != 0) UnityEngine.Random.InitState(seed); }
+
 		void Awake()
 		{
 			inst = this;
@@ -34,6 +37,7 @@ namespace BossFall
 			File.Delete(req); // consumed once
 			boss = Str(json, "boss");
 			autotest = Str(json, "autotest");
+			int.TryParse(Num(json, "seed"), out seed);
 			if (long.TryParse(Num(json, "until"), out long until) && Now() > until) { Log("request expired"); return; }
 			if (boss == null || !Fights.All.TryGetValue(boss, out scene)) { Log("unknown boss " + boss); return; }
 			Active = true;
@@ -65,7 +69,9 @@ namespace BossFall
 				pd.Reset();
 				gm.sceneData.Reset();
 				pd.AddGGPlayerDataOverrides(); // Godseeker mode: every ability, Godhome map zone
+				Seed();
 				Loadout.Give(pd, boss);
+				UnityEngine.Random.InitState(Environment.TickCount); // the fight itself stays random
 				pd.respawnScene = scene; pd.respawnMarkerName = "BossFall Spawn"; pd.respawnType = 0;
 				// What a Hall of Gods statue does before loading its arena (attuned level); the win is counted when every boss dies.
 				BossSceneController.SetupEvent = self => {

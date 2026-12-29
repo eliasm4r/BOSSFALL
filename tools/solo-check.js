@@ -8,7 +8,7 @@ app.on('web-contents-created', (_e, wc) => { wc.setAudioMuted(true); wc.on('cons
 // never in front of the user: off screen, unfocusable, still painting
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows'); app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.on('browser-window-created', (_e, w) => { w.setFocusable(false); w.setPosition(-4000, 0); w.webContents.setBackgroundThrottling(false); });
-require('E:/BossRush/main.js');
+require('E:/BossFall/main.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 app.whenReady().then(async () => {
   await wait(3000);
