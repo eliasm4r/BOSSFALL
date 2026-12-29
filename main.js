@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron
 const path = require('path');
 const crypto = require('crypto');
 const fs = require('fs');
-const { resolveSteamId, ownedGames, commonAppids, findInstallDir } = require('./src/steam.js');
+const { resolveSteamId, ownedGames, commonAppids, findInstallDir, currentSteamId } = require('./src/steam.js');
 const { prepareBoss, drawGear, pickGear, bossResult, exeOf, setupStatus, setupInstall, setupCheck } = require('./src/prep.js');
 const { execFileSync, execFile } = require('child_process');
 const { bossImage } = require('./src/wiki.js');
@@ -104,12 +104,13 @@ ipcMain.handle('save:apply', (_, appid, boss) => {
 // Game folder: the program the player picked for this game, else its Steam install folder.
 const steamRoot = () => { try { return execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { encoding: 'utf8' }).match(/SteamPath\s+REG_SZ\s+(.+)/)[1].trim(); } catch { return null; } };
 const gameDir = appid => { const p = readJson('settings.json', {}).paths?.[appid]; return p ? path.dirname(p) : findInstallDir(appid, steamRoot()); };
+const activeUser = () => { try { return +execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam\\ActiveProcess', '/v', 'ActiveUser'], { encoding: 'utf8' }).match(/REG_DWORD\s+(0x[0-9a-f]+)/i)[1]; } catch { return 0; } };
 // AZERTY keyboards (French, Belgian, Luxembourg, Monaco): games get ZQSD instead of WASD.
 let azertyMemo;
 const azerty = () => azertyMemo ??= (() => { try { return /\b0000(040c|080c|140c|180c)\b/i.test(execFileSync('reg', ['query', 'HKCU\\Keyboard Layout\\Preload', '/v', '1'], { encoding: 'utf8' })); } catch { return false; } })();
 // Same attempt = same gear, whatever the number of launches. The salt: another gear the next time BOSSFALL opens.
 const salt = crypto.randomUUID();
-const prepCtx = attempt => ({ seed: attempt && crypto.createHash('sha1').update(salt + attempt).digest().readUInt32LE() % 0x7FFFFFFE + 1, noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
+const prepCtx = attempt => ({ get steamRoot() { return steamRoot(); }, seed: attempt && crypto.createHash('sha1').update(salt + attempt).digest().readUInt32LE() % 0x7FFFFFFE + 1, get steamId() { return currentSteamId(steamRoot(), activeUser()); }, noAchievements: readJson('settings.json', {}).noAchievements !== false, gameDir, azerty: azerty(), docs: app.getPath('documents'), appData: app.getPath('appData'), modsSrc: path.join(__dirname, 'src', 'mods') });
 // A game started by its own mod launcher (Elden Ring: Mod Engine 2); the command comes from prep.js, never from the page.
 function started({ run, ...r } = {}) {
   if (run) execFile(run.file, run.args, { cwd: path.dirname(run.file), windowsHide: !run.window, env: { ...process.env, ...run.env } }, () => {});

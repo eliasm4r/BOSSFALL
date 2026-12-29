@@ -53,4 +53,13 @@ function findInstallDir(appid, steamRoot, fs = require('fs'), path = require('pa
   return null;
 }
 
-module.exports = { resolveSteamId, ownedGames, commonAppids, findInstallDir };
+// SteamID of the account in use: the one signed in, else the last one (Steam closed). null when unknown.
+function currentSteamId(steamRoot, activeUser, fs = require('fs'), path = require('path')) {
+  if (activeUser) return String(76561197960265728n + BigInt(activeUser));
+  try {
+    const users = [...fs.readFileSync(path.join(steamRoot, 'config', 'loginusers.vdf'), 'utf8').matchAll(/"(\d{17})"\s*\{([^}]*)\}/g)];
+    return (users.find(u => /"MostRecent"\s+"1"/i.test(u[2])) || users[0])?.[1] || null;
+  } catch { return null; }
+}
+
+module.exports = { currentSteamId, resolveSteamId, ownedGames, commonAppids, findInstallDir };

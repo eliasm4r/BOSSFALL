@@ -155,6 +155,9 @@ Silksong and Gungeon start a throwaway run and block saving, Terraria uses a thr
 replaces a save file is **Start in front of the boss** in a game's **Bosses** window, which you set up yourself, and it copies
 your current saves aside first.
 
+No save in a game? Elden Ring, Nightreign, Dark Souls, Sekiro and Monster Hunter then lend you a ready character for the fight. Monster Hunter
+only has to have been opened once from Steam (its first screens are yours to answer).
+
 </details>
 
 <details>

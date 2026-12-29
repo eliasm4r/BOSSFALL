@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { tr } = require('./tr.js');
+const { copySaves, unpack } = require('./starter.js');
 
 // fs.cpSync copies nothing out of app.asar (packaged app), so folders are walked here.
 function copyTree(src, dst, keep = () => true) {
@@ -29,6 +30,11 @@ const randOf = ({ seed }) => seed ? () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 } : Math.random;
 const noAch = ctx => ctx.noAchievements ? 'noachievements\n' : ''; // same, for the native mods
+
+// The mods play a copy of the player's save, or a character lent by BOSSFALL when there is none.
+function lendSave(game, root, ctx, folder) {
+  if (copySaves(game, root, ctx, folder) === null) throw new Error(tr('Steam n\'est pas ouvert : ouvre-le et connecte-toi, puis relance le combat.', 'Steam is not running: open it and sign in, then start the fight again.'));
+}
 
 // Does Steam say this DLC is installed? null when its file about the game cannot be read (game outside Steam's folders).
 function hasDlc(dir, appid, dlc) {
@@ -251,13 +257,7 @@ const eldenring = {
     if (!req) return null; // not one of the bosses the mod knows: normal launch
     this.install(ctx);
     // Fresh copy of the player's progress for this fight; the game is pointed to it by the DLL.
-    let copies = 0;
-    const root = this.saves(ctx);
-    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
-      const sl2 = path.join(root, id, 'ER0000.sl2');
-      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'ER0000.bf2')); copies++; }
-    }
-    if (!copies) throw new Error(tr('Aucune sauvegarde d\'Elden Ring trouvée : il faut un personnage pour jouer ce boss.', 'No Elden Ring save found: you need a character to play this boss.'));
+    lendSave('eldenring', this.saves(ctx), ctx);
     const f = this.folder(ctx);
     fs.rmSync(path.join(f, 'result.json'), { force: true });
     fs.writeFileSync(path.join(f, 'request.txt'), req + noAch(ctx));
@@ -331,13 +331,7 @@ const darksouls = {
   prepare(ctx, boss, autotest) {
     const req = dsrRequest(boss, randOf(ctx), autotest);
     if (!req) return null;
-    let copies = 0;
-    const root = this.saves(ctx);
-    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
-      const sl2 = path.join(root, id, 'DRAKS0005.sl2');
-      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'DRAKS0005.bf2')); copies++; }
-    }
-    if (!copies) throw new Error(tr('Aucune sauvegarde de Dark Souls Remastered : lance le jeu une fois et crée un personnage (jusqu\'au premier feu de camp), BOSSFALL en fera une copie à chaque combat.', 'No Dark Souls Remastered save: start the game once and create a character (up to the first bonfire), BOSSFALL will copy it for every fight.'));
+    lendSave('darksouls', this.saves(ctx), ctx, id => String(BigInt(id) & 0xffffffffn));
     this.install(ctx);
     const f = path.join(this.dir(ctx), 'BossFall');
     fs.rmSync(path.join(f, 'result.json'), { force: true });
@@ -392,13 +386,7 @@ const sekiro = {
   prepare(ctx, boss, autotest) {
     const req = sekiroRequest(boss, randOf(ctx), autotest);
     if (!req) return null;
-    let copies = 0;
-    const root = this.saves(ctx);
-    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
-      const sl2 = path.join(root, id, 'S0000.sl2');
-      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'S0000.bf2')); copies++; }
-    }
-    if (!copies) throw new Error(tr('Aucune sauvegarde de Sekiro : lance le jeu une fois et joue jusqu\'au temple délabré (après le prologue), BOSSFALL en fera une copie à chaque combat.', 'No Sekiro save: start the game once and play up to the Dilapidated Temple (after the prologue), BOSSFALL will copy it for every fight.'));
+    lendSave('sekiro', this.saves(ctx), ctx);
     this.install(ctx);
     const f = path.join(this.dir(ctx), 'BossFall');
     fs.rmSync(path.join(f, 'result.json'), { force: true });
@@ -479,11 +467,14 @@ const mhw = {
     return d && fs.existsSync(path.join(d, 'MonsterHunterWorld.exe')) ? d : null;
   },
   ours(d) { const f = path.join(d, 'dinput8.dll'); return !fs.existsSync(f) || fs.readFileSync(f).includes(Buffer.from('BOSSFALL for Monster Hunter')); },
+  // The very first start asks for the player's consent (Capcom's data collection): theirs to answer, and nothing is saved during a fight. A hunter is not needed.
+  opened: ({ steamRoot, steamId }) => !steamRoot || !steamId || fs.existsSync(path.join(steamRoot, 'userdata', String(BigInt(steamId) & 0xffffffffn), '582010', 'remote', 'SAVEDATA1000')),
   status(ctx) {
     const d = this.dir(ctx);
     return [
       { label: tr('Jeu trouvé', 'Game found'), ok: !!d },
       { label: 'Mod BOSSFALL (dinput8.dll)', ok: !!d && fs.existsSync(path.join(d, 'dinput8.dll')) && this.ours(d), auto: true },
+      { label: tr('Jeu ouvert au moins une fois', 'Game opened at least once'), ok: this.opened(ctx) },
       // Iceborne is not checked: its data ship with the base game and Steam's local file does not say who owns it.
     ];
   },
@@ -492,10 +483,12 @@ const mhw = {
     if (!this.ours(d)) throw new Error(tr('un autre mod dinput8.dll est déjà installé dans le dossier du jeu : le stuff sera à équiper à la main.', 'another dinput8.dll mod is already in the game folder: gear has to be equipped by hand.'));
     fs.copyFileSync(path.join(ctx.modsSrc, 'mhw', 'dinput8.dll'), path.join(d, 'dinput8.dll'));
     fs.mkdirSync(path.join(d, 'BossFall'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'BossFall', 'hunter.bin'), unpack('mhw')); // worn only by a player without a hunter
   },
   prepare(ctx, boss) {
     if (!MHW.bosses[boss]) return null;
     const d = this.dir(ctx);
+    if (d && !this.opened(ctx)) throw new Error(tr('Ouvre Monster Hunter: World une fois depuis Steam, réponds aux écrans du début et quitte au menu, puis relance le combat. Pas besoin de créer un chasseur.', 'Open Monster Hunter: World once from Steam, answer its first screens and quit at the menu, then start the fight again. No need to create a hunter.'));
     const inGame = !!d && this.ours(d);
     if (inGame) { this.install(ctx); for (const f of ['request.txt', 'result.json', 'hp.txt']) fs.rmSync(path.join(d, 'BossFall', f), { force: true }); }
     return { classes: MHW.classes.map(c => ({ name: tr(c.fr, c.en), img: MHW.wiki + c.img })), manual: !inGame, inGame };
@@ -578,13 +571,7 @@ const nightreign = {
   pick(ctx, boss, hero, autotest) {
     const req = nrRequest(boss, hero, randOf(ctx), autotest);
     if (!req) throw new Error(tr('personnage inconnu', 'unknown Nightfarer'));
-    let copies = 0;
-    const root = path.join(ctx.appData, 'Nightreign');
-    for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
-      const sl2 = path.join(root, id, 'NR0000.sl2');
-      if (fs.existsSync(sl2)) { fs.copyFileSync(sl2, path.join(root, id, 'NR0000.bf2')); copies++; }
-    }
-    if (!copies) throw new Error(tr('Aucune sauvegarde de Nightreign : lance le jeu une fois et joue jusqu\'à la Table ronde, BOSSFALL en fera une copie à chaque combat.', 'No Nightreign save: start the game once and play up to the Roundtable Hold, BOSSFALL will copy it for every fight.'));
+    lendSave('nightreign', path.join(ctx.appData, 'Nightreign'), ctx);
     this.install(ctx);
     const f = this.folder(ctx);
     fs.rmSync(path.join(f, 'result.json'), { force: true });

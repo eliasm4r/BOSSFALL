@@ -250,6 +250,16 @@ static bool Wears(uint8_t* h) {
 	for (int k = 0; k < 6; k++) { int i = Int(h, 0xA8 + 4 * k); if (i < 0 || i >= 2500 || Int(Equip(h, i), 0x18) != !k || Int(Equip(h, i), 0x20) != (k ? k - 1 : g_req.set.cls) || Int(Equip(h, i), 0x24) != g_req.set.item[k]) return false; }
 	return true;
 }
+static bool Created(uint8_t* h) { return h[0x38] == 1; } // 0: an empty place, already filled with a "PLAYER 1"
+// No hunter at all: one is lent by BOSSFALL (hunter.bin, made by tools/starter-make.js), never saved.
+static bool LendHunter(uint8_t* h) {
+	std::ifstream in(g_dir + "\\hunter.bin", std::ios::binary);
+	std::vector<uint64_t> b(0x26CC00 / 8);
+	if (!in.read((char*)b.data(), 0x26CC00)) return false;
+	auto to = (uint64_t*)h;
+	for (size_t i = 0; i < b.size(); i++) if (to[i] >> 28 != 0x14) to[i] = b[i]; // the game's own pointers stay
+	return Created(h);
+}
 static bool GiveGear(uint8_t* h) {
 	int weapon = Int(h, 0xA8);
 	if (weapon < 0 || weapon >= 2500 || Int(Equip(h, weapon), 0x18) != 1) return false; // no hunter there
@@ -439,7 +449,10 @@ static DWORD WINAPI Main(void*) {
 		if (auto a = Rd<uint8_t*>(Rd<uint8_t*>(pUserData), 0xA8); g_req.gear && a && Stage() <= 0)
 			for (int i = 0; i < 3; i++) {
 				auto h = a + i * 0x26CC00ll;
-				if (Int(Equip(h, 2499), 0x8) == 2499 && !Wears(h) && GiveGear(h)) { Log("hunter %d: gear worn", i + 1); g_pressA = g_req.quest != 0; } // never pressed without a hunter: it would create one
+				if (Int(Equip(h, 2499), 0x8) != 2499) continue;
+				if (g_req.autotest == "nohunter" && memcmp(h + 0x50, "BOSSFALL", 8)) h[0x38] = 0; // self-test: the player's hunters do not count
+				if (i == 0 && !Created(h) && !Created(h + 0x26CC00ll) && !Created(h + 2 * 0x26CC00ll) && LendHunter(h)) Log("no hunter: one is lent");
+				if (Created(h) && !Wears(h) && GiveGear(h)) { Log("hunter %d: gear worn", i + 1); g_pressA = g_req.quest != 0; } // never pressed without a hunter: it would create one
 			}
 		if (g_req.noAch && !blocked && (blocked = NoAchievements())) Log("achievements blocked");
 		if (Stage() != last) { last = Stage(); Log("stage %d, gear worn: %d", last, last > 0 && Hunter() && Wears(Hunter())); }

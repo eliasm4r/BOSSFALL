@@ -402,7 +402,7 @@ test('Dark Souls Remastered: needs a save, copies it, never replaces another din
   const ctx = pc({ 570940: game });
   fs.mkdirSync(path.join(ctx.modsSrc, 'darksouls'));
   fs.writeFileSync(path.join(ctx.modsSrc, 'darksouls', 'dinput8.dll'), 'BOSSFALL for Dark Souls');
-  assert.throws(() => prepareBoss(ctx, '570940', 'Taurus Demon'), /Aucune sauvegarde/);
+  assert.throws(() => prepareBoss(ctx, '570940', 'Taurus Demon'), /Steam n.est pas ouvert/);
   const save = path.join(ctx.docs, 'NBGI', 'DARK SOULS REMASTERED', '1234');
   fs.mkdirSync(save, { recursive: true });
   fs.writeFileSync(path.join(save, 'DRAKS0005.sl2'), 'REAL');
@@ -435,7 +435,7 @@ test('Sekiro: every boss has its own reflection, three different tools; the real
   const ctx = { ...pc({ 814380: game }), appData: tmp() };
   fs.mkdirSync(path.join(ctx.modsSrc, 'sekiro'));
   fs.writeFileSync(path.join(ctx.modsSrc, 'sekiro', 'dinput8.dll'), 'BOSSFALL for Sekiro');
-  assert.throws(() => prepareBoss(ctx, '814380', 'Gyoubu Oniwa'), /Aucune sauvegarde/);
+  assert.throws(() => prepareBoss(ctx, '814380', 'Gyoubu Oniwa'), /Steam n.est pas ouvert/);
   const save = path.join(ctx.appData, 'Sekiro', '1234');
   fs.mkdirSync(save, { recursive: true });
   fs.writeFileSync(path.join(save, 'S0000.sl2'), 'REAL');
@@ -459,4 +459,47 @@ test('health bar: a half-written or empty hp.txt is ignored', () => {
   for (const bad of ['', '100 200 0 0 19', '0 0 0 0 1920 1080 1 5 .']) { fs.writeFileSync(f, bad); assert.strictEqual(readHp(f), null, bad); }
   fs.writeFileSync(f, '100 200 -1920 0 1920 1080 0 5 .');
   assert.deepStrictEqual(readHp(f), { hp: 100, max: 200, x: -1920, y: 0, width: 1920, height: 1080, front: false, pid: 5 });
+});
+
+test('no save: a character is lent, signed with the SteamID; the player\'s own save is used as soon as it holds a character', () => {
+  const { GAMES, starter, entries, crypt, hasCharacter, copySaves } = require('../src/starter.js'), md5 = b => require('crypto').createHash('md5').update(b).digest('hex');
+  const steamId = '76561197960265729';
+  for (const game of Object.keys(GAMES)) {
+    const G = GAMES[game], file = starter(game, steamId), e = entries(file, G), root = tmp(), to = path.join(root, steamId, G.file.replace('.sl2', '.bf2'));
+    for (const [i, at] of G.ids) assert.strictEqual(String(crypt(e[i], G, false).readBigUInt64LE(at)), steamId, game);
+    for (const x of e) {
+      if (G.inside) { const d = crypt(x, G, false), end = 4 + d.readUInt32LE(0) - 16; assert.strictEqual(md5(d.subarray(4, end)), d.toString('hex', end, end + 16)); }
+      else assert.strictEqual(md5(Buffer.concat([x.head.subarray(16), x.data])), x.head.toString('hex', 0, 16), game);
+    }
+    assert.strictEqual(copySaves(game, root, { steamId: null }), null);
+    assert.strictEqual(copySaves(game, root, { steamId }), true);
+    assert.ok(fs.readFileSync(to).equals(file));
+    // a save file with only empty slots counts as none; with a character it is the one copied
+    const sl2 = path.join(root, steamId, G.file), empty = Buffer.from(file);
+    entries(empty, G).slice(0, 10).forEach((x, i) => { if (!i) entries(empty, G)[1].data.copy(x.data), entries(empty, G)[1].head.copy(x.head); });
+    fs.writeFileSync(sl2, empty); assert.ok(!hasCharacter(empty, game), game);
+    assert.strictEqual(copySaves(game, root, { steamId }), true);
+    const own = Buffer.concat([file, Buffer.from('mine')]); fs.writeFileSync(sl2, own);
+    assert.strictEqual(copySaves(game, root, { steamId }), false);
+    assert.ok(fs.readFileSync(to).equals(own) && fs.readFileSync(sl2).equals(own));
+  }
+});
+
+test('Monster Hunter: World: a hunter is lent, but the game must have been opened once (its first screens ask for a consent)', () => {
+  const { mhw } = require('../src/prep.js'), { unpack } = require('../src/starter.js'), h = unpack('mhw');
+  assert.ok(h.length === 0x26CC00 && h[0x38] === 1); // what the mod reads: one hunter, created
+  const steamRoot = tmp(), steamId = '76561197960265729', dir = path.join(steamRoot, 'userdata', '1', '582010', 'remote');
+  assert.strictEqual(mhw.opened({ steamRoot, steamId }), false);
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SAVEDATA1000'), '');
+  assert.strictEqual(mhw.opened({ steamRoot, steamId }), true);
+  assert.strictEqual(mhw.opened({ steamRoot, steamId: null }), true); // unknown account: not a reason to refuse
+});
+
+test('currentSteamId: the account signed in, else the most recent one', () => {
+  const { currentSteamId } = require('../src/steam.js'), root = tmp();
+  assert.strictEqual(currentSteamId(root, 1), '76561197960265729');
+  assert.strictEqual(currentSteamId(root, 0), null);
+  fs.mkdirSync(path.join(root, 'config'));
+  fs.writeFileSync(path.join(root, 'config', 'loginusers.vdf'), '"users"\n{\n"76561197960265730"\n{\n"MostRecent" "0"\n}\n"76561197960265731"\n{\n"MostRecent" "1"\n}\n}');
+  assert.strictEqual(currentSteamId(root, 0), '76561197960265731');
 });

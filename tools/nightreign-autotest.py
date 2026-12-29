@@ -6,12 +6,13 @@ import ctypes as C, ctypes.wintypes as W, glob, hashlib, json, os, re, struct, s
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEAM = winreg.QueryValueEx(winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam'), 'SteamPath')[0]
+os.environ['STEAM'] = STEAM # LEND=1: as a player without a save
 libs = re.findall(r'"path"\s+"(.+?)"', open(STEAM + '/steamapps/libraryfolders.vdf', encoding='utf-8').read())
 GAME = next(p for p in (l.replace('\\\\', '/') + '/steamapps/common/ELDEN RING NIGHTREIGN' for l in libs) if os.path.exists(p + '/Game/nightreign.exe'))
 DIR, OUT = GAME + '/Game/BossFall', ROOT + '/tools/nr-shots'
 SAVES, INI = glob.glob(os.environ['APPDATA'] + '/Nightreign/*/NR0000.sl2'), os.environ['APPDATA'] + '/Nightreign/GraphicsConfig.xml'
 NR = json.load(open(ROOT + '/src/nightreign.json', encoding='utf-8'))
-PREP = "const p=require('./src/prep.js');console.log(JSON.stringify(p.nightreign.pick({gameDir:()=>process.argv[1],appData:process.env.APPDATA,modsSrc:'src/mods',noAchievements:true},process.argv[2],+process.argv[3],process.argv[4]).run))"
+PREP = "const p=require('./src/prep.js');console.log(JSON.stringify(p.nightreign.pick({lend:!!process.env.LEND,steamId:require('./src/steam.js').currentSteamId(process.env.STEAM),gameDir:()=>process.argv[1],appData:process.env.APPDATA,modsSrc:'src/mods',noAchievements:true},process.argv[2],+process.argv[3],process.argv[4]).run))"
 
 class SI(C.Structure): _fields_ = [('cb', W.DWORD), ('r', W.LPWSTR), ('desk', W.LPWSTR), ('rest', C.c_byte * 80)]
 class PI(C.Structure): _fields_ = [('p', W.HANDLE), ('t', W.HANDLE), ('pid', W.DWORD), ('tid', W.DWORD)]

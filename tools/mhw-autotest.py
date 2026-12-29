@@ -3,7 +3,7 @@
 # The mod goes on its own from the title screen to the monster; a picture, taken by the mod itself, goes to tools/mhw-shots/.
 # The quest is then ended by the game's own function (won, or lost), and result.json must say so.
 # The player's save must come out unchanged: checked at the end.
-import ctypes as C, ctypes.wintypes as W, glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time, winreg
+import ctypes as C, ctypes.wintypes as W, glob, gzip, hashlib, json, os, re, shutil, struct, subprocess, sys, time, winreg
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEAM = winreg.QueryValueEx(winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam'), 'SteamPath')[0]
@@ -12,6 +12,7 @@ GAME = next(p for p in (l.replace('\\\\', '/') + '/steamapps/common/Monster Hunt
 DIR, INI = GAME + '/BossFall', GAME + '/graphics_option.ini'
 SAVES = glob.glob(STEAM + '/userdata/*/582010/remote/SAVEDATA1000')
 OUT = ROOT + '/tools/mhw-shots'
+LEND = os.environ.get('LEND') # LEND=1: as a player without a hunter
 WIN, LOSE = '141b6f540', '141b705b0' # the game's functions (15.23): quest completed, quest failed
 
 class SI(C.Structure): _fields_ = [('cb', W.DWORD), ('r', W.LPWSTR), ('desk', W.LPWSTR), ('rest', C.c_byte * 80)]
@@ -48,11 +49,12 @@ def run(arg):
     for f in ('bossfall.log', 'result.json'):
         if os.path.exists(DIR + '/' + f): os.remove(DIR + '/' + f)
     line = lambda k: ' '.join(map(str, drawn[k]))
-    open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {line('set')}\nquest {line('quest')}\nnoachievements\nautotest look\n")
+    open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {line('set')}\nquest {line('quest')}\nnoachievements\nautotest {'nohunter' if LEND else 'look'}\n")
     t, pid = time.time(), start()
     try:
-        there = wait(r'in front of monster (\d+): (\d+) away, health (\d+), stage (\d+), quests at (\w+)', 150)
+        there = wait(r'in front of monster (\d+): (\d+) away, health (\d+), stage (\d+), quests at (\w+)', float(os.environ.get('WAIT', 150)))
         took = round(time.time() - t)
+        if not there: shot(f'{OUT}/stuck.png')
         if there and not time.sleep(float(os.environ.get('HOLD', 0))):
             time.sleep(1.5); shot(f'{OUT}/{boss}_fight.png')
             open(DIR + '/call.txt', 'w').write(f"{LOSE if end == 'lose' else WIN} {there[5]} 0 0 0"); wait('result: ', 10)
@@ -69,6 +71,7 @@ hashes = lambda: [hashlib.sha1(open(f, 'rb').read()).hexdigest() for f in SAVES]
 before, ini = hashes(), open(INI, 'rb').read() if os.path.exists(INI) else None
 sys.stdout.reconfigure(encoding='utf-8'); os.makedirs(OUT, exist_ok=True); os.makedirs(DIR, exist_ok=True)
 shutil.copyfile(ROOT + '/mods-src/mhw/BossFall/dinput8.dll', dll)
+open(DIR + '/hunter.bin', 'wb').write(gzip.open(ROOT + '/src/starters/mhw.gz').read())
 try:
     p = open(GAME + '/graphics_option_preset.ini').read().split('[GraphicsOption_0]')[1].split('[GraphicsOption_1]')[0]
     for boss in sys.argv[1:] or ['Diablos:0', 'Teostra:11', 'Fatalis:10:lose']:
