@@ -258,7 +258,7 @@
         if (room.race) room.race = Game.fail(room.race, pid);
         break;
       case 'reroll':
-        if (room.race) room.race = Game.reroll(room.race, pid, m.i);
+        if (room.race) room.race = Game.reroll(room.race, pid, m.i, Math.random, !!m.other);
         break;
       case 'lobby':
         if (!isHost) return;
@@ -753,14 +753,14 @@
   }
 
   /* ---------- events ---------- */
-  // Right click on one of my bosses still to beat: a "Reroll" button, for a fight that bugs. Any click closes it.
+  // Right click on one of my bosses still to beat: another boss of the same game (a fight that bugs), or of another game. Any click closes it.
   document.addEventListener('contextmenu', e => {
     $('#ctx')?.remove();
     const card = e.target.closest('#me .card:not(.done):not(.rolling)');
     if (!card || room?.race?.winner) return;
     e.preventDefault();
-    document.body.insertAdjacentHTML('beforeend', `<button id="ctx" data-act="reroll" data-i="${card.dataset.i}" style="left:${Math.min(e.clientX, innerWidth - 130)}px;top:${Math.min(e.clientY, innerHeight - 60)}px">Reroll</button>`);
-    $('#ctx').focus();
+    document.body.insertAdjacentHTML('beforeend', `<div id="ctx" style="left:${Math.min(e.clientX, innerWidth - 230)}px;top:${Math.min(e.clientY, innerHeight - 110)}px"><button data-act="reroll" data-i="${card.dataset.i}">${tr('Reroll : même jeu', 'Reroll: same game')}</button><button data-act="reroll" data-other data-i="${card.dataset.i}">${tr('Reroll : autre jeu', 'Reroll: another game')}</button></div>`);
+    $('#ctx button').focus();
   });
   document.addEventListener('click', async e => {
     Sfx.unlock();
@@ -829,10 +829,10 @@
       case 'win': Sfx.ok(); return act({ a: 'win' });
       case 'lose': return act({ a: 'lose' });
       case 'reroll': {
-        const p = room?.race?.players[myId], b = p?.slots[+el.dataset.i];
-        if (!b) return;
-        if (!p.avail[b.appid]?.some(n => n !== b.name)) return toast(tr('Pas d\'autre boss disponible dans ce jeu.', 'No other boss available in this game.'));
-        return act({ a: 'reroll', i: +el.dataset.i });
+        if (!room?.race?.players[myId]?.slots[+el.dataset.i]) return;
+        const other = 'other' in el.dataset;
+        if (Game.reroll(room.race, myId, +el.dataset.i, Math.random, other) === room.race) return toast(other ? tr('Pas d\'autre jeu disponible pour cette course.', 'No other game available for this race.') : tr('Pas d\'autre boss disponible dans ce jeu.', 'No other boss available in this game.'));
+        return act({ a: 'reroll', i: +el.dataset.i, other });
       }
       case 'lobby': return act({ a: 'lobby' });
     }

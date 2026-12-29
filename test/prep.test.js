@@ -248,9 +248,9 @@ test('MH World: weapon class, then 3 random sets (weapon, armor, jewels) for the
   assert.strictEqual(byHand.classes.length, 14);
 
   for (const boss of bosses) for (let cls = 0; cls < 14; cls++) {
-    const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && mhwRarity(b, w.rarity)), fair = mhwWeapons(boss, cls);
+    const b = MHW.bosses[boss], fair = mhwWeapons(boss, cls);
     assert.ok(fair.length >= 3, `${boss} ${cls}: ${fair.length}`);
-    assert.ok(all.filter(w => w.power >= Math.max(...fair.map(x => x.power))).length > all.length / 6, `${boss} ${cls}: too strong`);
+    for (const w of fair) assert.ok(cls > 10 || w.sharp >= (b.cap > 8 ? 5 : 4), `${boss}: ${w.name} would bounce`);
     assert.ok(MHW_QUESTS[boss]?.length === 3, boss);
     for (const w of fair) assert.ok(!w.el || b.weak.includes(w.el), w.name);
     if (boss === 'Alatreon') for (const w of fair) assert.ok(['ice', 'water'].includes(w.el) && (cls < 12 || w.freeze >= 3), w.name); // its Judgment needs element damage
@@ -493,6 +493,16 @@ test('Monster Hunter: World: a hunter is lent, but the game must have been opene
   fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'SAVEDATA1000'), '');
   assert.strictEqual(mhw.opened({ steamRoot, steamId }), true);
   assert.strictEqual(mhw.opened({ steamRoot, steamId: null }), true); // unknown account: not a reason to refuse
+});
+
+test('Monster Hunter: World: exclusive fullscreen becomes borderless for the health bar, nothing else changes', () => {
+  const { mhw } = require('../src/prep.js'), d = tmp(), f = path.join(d, 'graphics_option.ini');
+  mhw.borderless(d); assert.ok(!fs.existsSync(f)); // no settings yet
+  for (const [was, now] of [['Fullscreen', 'Borderless'], ['FullScreen', 'Borderless'], ['Windowed', 'Windowed'], ['Borderless', 'Borderless']]) {
+    const ini = m => `[GraphicsOption]\r\nScreenMode=${m}\r\nResolution=1920x1080\r\n`;
+    fs.writeFileSync(f, ini(was)); mhw.borderless(d);
+    assert.strictEqual(fs.readFileSync(f, 'utf8'), ini(now));
+  }
 });
 
 test('currentSteamId: the account signed in, else the most recent one', () => {

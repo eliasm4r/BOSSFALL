@@ -11,8 +11,13 @@
     return rand(fresh.length ? fresh : items, rng);
   }
 
-  // Fully random: each slot picks any eligible game, so a game can come up several times.
-  const seqOf = (eligible, n, rng) => Array.from({ length: n }, () => rand(eligible, rng));
+  // Fully random: each slot picks any eligible game, so a game can come up several times. But Monster Hunter: World once per run: its fights are long.
+  const ONCE = new Set(['582010']), spent = (g, seq) => ONCE.has(String(g.appid)) && seq.some(x => String(x.appid) === String(g.appid));
+  function seqOf(eligible, n, rng) {
+    const seq = [];
+    while (seq.length < n) { const left = eligible.filter(g => !spent(g, seq)); seq.push(rand(left.length ? left : eligible, rng)); }
+    return seq;
+  }
 
   // excluded: { [playerId]: ["appid:boss", ...] } — bosses that player can't do yet.
   // opts: { slots: 1..10 (5), hardOnly: only bosses listed in game.hard, sameGames: true }
@@ -75,15 +80,18 @@
     return { ...state, players: { ...state.players, [id]: { ...p, slots, index: 0, fails: p.fails + 1 } } };
   }
 
-  // One boss swapped for another of the same game (a buggy fight): the rest of the run stays. No other boss there: nothing changes.
-  function reroll(state, id, i, rng = Math.random) {
+  // One boss swapped for another of the same game (a buggy fight), or of another game: the rest of the run stays. No other boss there: nothing changes.
+  function reroll(state, id, i, rng = Math.random, otherGame = false) {
     const p = state.players[id], b = p?.slots[i];
     if (state.winner || !b || i < p.index) return state;
-    const others = (p.avail[b.appid] || []).filter(n => n !== b.name);
+    const games = (state.pool?.length ? state.pool : p.own).filter(g => String(g.appid) !== String(b.appid) && p.avail[g.appid]?.length && !spent(g, p.slots));
+    if (otherGame && !games.length) return state;
+    const g = otherGame ? rand(games, rng) : { appid: b.appid, name: b.game };
+    const others = (p.avail[g.appid] || []).filter(n => otherGame || n !== b.name);
     if (!others.length) return state;
-    const used = new Set(p.slots.filter(s => s.appid === b.appid).map(s => s.name));
+    const used = new Set(p.slots.filter(s => s.appid === g.appid).map(s => s.name));
     const slots = p.slots.slice();
-    slots[i] = { ...b, name: pick(others, used, rng) };
+    slots[i] = { game: g.name, appid: g.appid, name: pick(others, used, rng) };
     return { ...state, players: { ...state.players, [id]: { ...p, slots } } };
   }
 

@@ -73,7 +73,7 @@ namespace BossFall
 			catch (Exception e) { Log("bad request: " + e.Message); return false; }
 		}
 
-		static string TemplatePath(int evil) => Path.Combine(Main.WorldPath, $"BOSSFALL_template_{evil}.wld");
+		static string TemplatePath(int evil) => Path.Combine(Main.WorldPath, $"BOSSFALL_large_{evil}.wld");
 
 		// Title screen automation, one step per tick.
 		static void MenuTick()
@@ -87,7 +87,7 @@ namespace BossFall
 					if (Main.menuMode != 0 || !ReadRequest()) { menuWait = 60; return; }
 					menuStep = File.Exists(TemplatePath(Current.Evil)) ? 2 : 1;
 					return;
-				case 1: // first time only: generate the small template world (about a minute)
+				case 1: // first time only: generate the template world
 					GenerateTemplate(Current.Evil);
 					menuStep = 11;
 					return;
@@ -105,11 +105,11 @@ namespace BossFall
 		static void GenerateTemplate(int evil)
 		{
 			Log("generating template world " + evil);
-			Main.maxTilesX = 4200; Main.maxTilesY = 1200; // small world
+			Main.maxTilesX = 8400; Main.maxTilesY = 2400; // large world: in a small one the low gravity of space starts just above the arena
 			WorldGen.setWorldSize();
 			Main.GameMode = GameModeID.Normal;
 			WorldGen.WorldGenParam_Evil = evil;
-			string name = "BOSSFALL_template_" + evil;
+			string name = "BOSSFALL_large_" + evil;
 			Main.ActiveWorldFileData = WorldFile.CreateMetadata(name, false, GameModeID.Normal);
 			Main.ActiveWorldFileData.SetSeed("bossfall" + evil);
 			Main.worldName = name;
@@ -203,6 +203,9 @@ namespace BossFall
 					Gear.Give(plr, f, Main.rand);
 					Main.rand = rand;
 					var spot = Places.Find(f.Place);
+					// The game's own formula (Player.Update): above this row gravity gets weaker.
+					int size = Main.maxTilesX / 4200, space = (int)(60 + 10 * size * size + Main.worldSurface / 6);
+					if (spot.HasValue) BossFall.Log($"world {Main.maxTilesX} x {Main.maxTilesY}: floor at {spot.Value.Y}, low gravity above {space}, {spot.Value.Y - space} tiles of room");
 					if (spot.HasValue) {
 						Arena.Build(spot.Value, f.Place); // always an arena (user's rule)
 						plr.Teleport(spot.Value.ToWorldCoordinates(8, 16) - new Vector2(0, plr.height), 1);

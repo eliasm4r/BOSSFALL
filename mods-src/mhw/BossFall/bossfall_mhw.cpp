@@ -251,7 +251,9 @@ static bool Wears(uint8_t* h) {
 	return true;
 }
 static bool Created(uint8_t* h) { return h[0x38] == 1; } // 0: an empty place, already filled with a "PLAYER 1"
-// No hunter at all: one is lent by BOSSFALL (hunter.bin, made by tools/starter-make.js), never saved.
+// Hunter rank 1: maybe still in the opening scenes or the tutorial, where the hunter has no weapon and no quest starts.
+static bool Beginner(uint8_t* h) { return Created(h) && Int(h, 0x90) < 2; }
+// No hunter, or a beginner: one is lent by BOSSFALL (hunter.bin, made by tools/starter-make.js), never saved.
 static bool LendHunter(uint8_t* h) {
 	std::ifstream in(g_dir + "\\hunter.bin", std::ios::binary);
 	std::vector<uint64_t> b(0x26CC00 / 8);
@@ -281,6 +283,7 @@ static bool GiveGear(uint8_t* h) {
 	auto charm = Equip(h, at[7]); // Health Charm III: always 150 health
 	Int(charm, 0x18) = 2; Int(charm, 0x20) = 5; Int(charm, 0x24) = 36; Int(charm, 0x28) = 2;
 	Int(h, 0xC0) = at[7];
+	Int(h, 0xC4) = 1; Int(h, 0xC8) = 3; // the two best mantles: Temporal, Rocksteady
 	int free = 0; while (free < 223 && Int(Loadout(h, free), 0x10C) >= 0) free++; // all taken: the last one, this session only
 	auto l = Loadout(h, free);
 	memset(l + 0xC, 0, 0x100); strcpy((char*)l + 0xC, "BOSSFALL");
@@ -354,6 +357,25 @@ static void Result(const char* how) {
 	std::ofstream(g_dir + "\\result.json") << "{\"" << how << "\":\"" << g_req.boss << "\"}";
 	Log("result: %s", how);
 }
+// The edge never wears off: put back to the best it has been with this weapon.
+static void KeepSharp() {
+	auto w = Rd<uint8_t*>((uint8_t*)0x1450139A0); // where HunterPie reads it
+	for (int ofs : { 0x50, 0x98, 0x10, 0x70, 0x18, 0x550 }) w = Rd<uint8_t*>(w, ofs);
+	if (!w) return;
+	static int weapon, best, level; int now = Rd<int>(w, 0x20F8), color = Rd<int>(w, 0x20FC), id = Rd<int>(w, 0x1D0C);
+	if (g_req.set.cls > 10 || now < 0 || now > 1000 || color < 0 || color > 6) return; // bows and bowguns have no edge
+	if (id != weapon || now > best) { weapon = id; best = now; level = color; Log("edge %d, color %d", now, color); }
+	else if (now < best) { Int(w, 0x20F8) = best; Int(w, 0x20FC) = level; }
+}
+// A fight is for a race between friends: the monster has half its health.
+static const float HEALTH = .5f;
+static void Shorten(uint8_t* m) {
+	static uint8_t* done; if (m == done) return;
+	done = m; auto hp = Rd<uint8_t*>(m, 0x7670);
+	if (auto h = Hunter()) Log("mantles %d %d", Int(h, 0xC4), Int(h, 0xC8));
+	Log("monster health %.0f, now x%.2f", Rd<float>(hp, 0x60), HEALTH);
+	*(float*)(hp + 0x60) *= HEALTH; *(float*)(hp + 0x64) *= HEALTH;
+}
 // Runs in the game's own thread, before each of its updates.
 static void Frame() {
 	static DWORD landed; static int tries;
@@ -421,7 +443,13 @@ static void Frame() {
 		Log("in front of monster %d: %.0f away, health %.0f, stage %d, quests at %p", g_req.monster, sqrtf(x * x + z * z), Rd<float>(Rd<uint8_t*>(p, 0x7630), 0x60), stage, q);
 		at = Fight;
 	} else if (at == Fight) {
-		if (auto m = Monster()) { auto hp = Rd<uint8_t*>(m, 0x7670); g_max = Rd<float>(hp, 0x60); g_hp = Rd<float>(hp, 0x64); }
+		KeepSharp();
+		if (auto m = Monster()) { Shorten(m); auto hp = Rd<uint8_t*>(m, 0x7670); g_max = Rd<float>(hp, 0x60); g_hp = Rd<float>(hp, 0x64); }
+		// One faint and it is lost, not three: the fights are short enough.
+		static DWORD down; auto me = Rd<uint8_t*>(Player(), 0x7630);
+		if (!me || Rd<float>(me, 0x64) > 0) down = 0; else if (!down) down = now;
+		if (static bool hit; me && g_req.autotest == "faint" && !hit && g_hp > 0) { hit = true; Log("health %.0f, set to 0", Rd<float>(me, 0x64)); *(float*)(me + 0x64) = 0; }
+		if (down && now - down > 500) { Result("lost"); at = Over; return; }
 		int state = Int(q, 0x38) == 3 ? q[0x29460] : Int(q, 0x54); // the first one when the game counts itself in a session
 		if (state != 3 && state != 5) return;
 		Result(state == 3 ? "done" : "lost");
@@ -450,8 +478,12 @@ static DWORD WINAPI Main(void*) {
 			for (int i = 0; i < 3; i++) {
 				auto h = a + i * 0x26CC00ll;
 				if (Int(Equip(h, 2499), 0x8) != 2499) continue;
-				if (g_req.autotest == "nohunter" && memcmp(h + 0x50, "BOSSFALL", 8)) h[0x38] = 0; // self-test: the player's hunters do not count
-				if (i == 0 && !Created(h) && !Created(h + 0x26CC00ll) && !Created(h + 2 * 0x26CC00ll) && LendHunter(h)) Log("no hunter: one is lent");
+				if (memcmp(h + 0x50, "BOSSFALL", 8)) { // self-tests: the player's hunters do not count, or have just been created
+					if (g_req.autotest == "nohunter") h[0x38] = 0;
+					if (g_req.autotest == "beginner" && Created(h)) Int(h, 0x90) = 1;
+				}
+				bool none = i == 0 && !Created(h) && !Created(h + 0x26CC00ll) && !Created(h + 2 * 0x26CC00ll);
+				if ((none || Beginner(h)) && LendHunter(h)) Log("hunter %d: %s, one is lent", i + 1, none ? "none" : "a beginner");
 				if (Created(h) && !Wears(h) && GiveGear(h)) { Log("hunter %d: gear worn", i + 1); g_pressA = g_req.quest != 0; } // never pressed without a hunter: it would create one
 			}
 		if (g_req.noAch && !blocked && (blocked = NoAchievements())) Log("achievements blocked");

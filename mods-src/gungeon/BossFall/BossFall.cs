@@ -116,17 +116,18 @@ namespace BossFall
 			if (fight.Flow == null) return; // the rat: the boxing match decides (Hooks)
 			// Win once the boss we saw is dead (both of the Trigger Twins). High Dragun: the Dragun acts as if the
 			// baby Dragun were there, so it turns gold near death, and only the gold one counts.
-			bool alive = false, high = boss == "High Dragun";
+			bool alive = false, high = boss == "High Dragun"; Dungeonator.RoomHandler arena = null;
 			foreach (var h in StaticReferenceManager.AllHealthHavers) {
 				if (!h || !h.IsBoss || h.IsSubboss) continue;
 				// The game keeps spare copies of the boss, switched off and at full HP, that never die: only what shows counts.
 				if (!h.gameObject.activeInHierarchy) continue;
 				var d = high ? h.GetComponent<DraGunController>() : null;
 				if (d && !d.isAdvanced) { d.HasConvertedBaby = true; continue; }
-				sawBoss = true; if (!h.IsDead) alive = true;
+				sawBoss = true; if (!h.IsDead) { alive = true; if (h.aiActor) arena = h.aiActor.ParentRoom; }
 				if (h.GetCurrentHealth() < h.GetMaxHealth()) hurt = true;
 				if (h.IsDead && (boss != "Lich" || h.name.StartsWith("Infinilich"))) died = true; // the Lich comes back twice
 			}
+			if (boss != "Lich") BackInside(p, arena); // the Lich moves the fight to other rooms
 			// None left standing for 1.5 s after one was seen dying (a boss may hide for a moment, or a load may empty the list).
 			quiet = alive ? 0f : quiet + Time.deltaTime;
 			if (sawBoss && hurt && died && quiet > 1.5f) Report(true);
@@ -163,6 +164,24 @@ namespace BossFall
 			gm.LoadCustomFlowForDebug(fight.Flow, fight.Prefab, fight.Scene);
 		}
 
+		// The boss room's doors closing can push the player into its wall, out of the fight: brought back after a second.
+		float outside; bool entered; // entered: not while still in the room before the boss
+		void BackInside(PlayerController p, Dungeonator.RoomHandler arena)
+		{
+			var data = GameManager.Instance.Dungeon.data; var at = p.CenterPosition.ToIntVector2(VectorConversions.Floor);
+			if (arena == null || p.IsInputOverridden || p.healthHaver.IsDead) { outside = 0f; return; }
+			bool inside = data.CheckInBoundsAndValid(at) && data[at].type != Dungeonator.CellType.WALL && !data[at].isExitCell && data[at].parentRoom == arena;
+			if (inside) entered = true;
+			if (!entered) return;
+			outside = inside ? 0f : outside + Time.deltaTime;
+			if (outside < 1f) return;
+			outside = 0f;
+			var free = arena.GetNearestAvailableCell(p.CenterPosition, new IntVector2(3, 3), Dungeonator.CellTypes.FLOOR, false,
+				c => !data.CheckInBoundsAndValid(c) || data[c].parentRoom != arena || data[c].isExitCell || data[c].HasWallNeighbor()); // true: refused
+			Logger.LogInfo("player out of the arena at " + at + ", back to " + free);
+			if (free.HasValue) p.WarpToPoint(free.Value.ToVector2() + Vector2.one);
+		}
+
 		// The app's self-test: walks into the boss room, then kills the boss (win) or dies (lose).
 		IEnumerator SelfTest()
 		{
@@ -173,6 +192,15 @@ namespace BossFall
 			else foreach (var r in GameManager.Instance.Dungeon.data.rooms)
 				if (r.area.PrototypeRoomCategory == PrototypeDungeonRoom.RoomCategory.BOSS) { p.WarpToPoint(r.GetCenterCell().ToVector2()); break; }
 			yield return new WaitForSecondsRealtime(6f); // boss intros stop the clock
+			if (autotest == "wall") { // pushed into the wall: must come back
+				while (p.IsInputOverridden || Time.deltaTime == 0f) yield return null; // the intro
+				yield return new WaitForSecondsRealtime(1f);
+				var a = p.CurrentRoom; var d = GameManager.Instance.Dungeon.data; var c = p.CenterPosition.ToIntVector2(VectorConversions.Floor);
+				while (d.CheckInBoundsAndValid(c) && d[c].type != Dungeonator.CellType.WALL) c.x++;
+				p.WarpToPoint(c.ToVector2() + new Vector2(1.5f, 0f));
+				Logger.LogInfo("in the wall at " + p.CenterPosition); yield return new WaitForSecondsRealtime(3f);
+				Logger.LogInfo("then at " + p.CenterPosition + (p.CurrentRoom == a ? ", in the arena" : ", still out"));
+			}
 			Logger.LogInfo("autotest " + autotest + " in " + (p.CurrentRoom != null ? p.CurrentRoom.GetRoomName() : "?"));
 			for (int i = 0; i < (ratRoom != null ? 60 : 30) && !reported; i++) {
 				if (ratRoom != null && autotest == "win") { // down the grate, then the match
@@ -264,7 +292,7 @@ namespace BossFall
 
 			// While a BOSSFALL run is on, nothing is written to or deleted from the player's saves.
 			[HarmonyPatch(typeof(GameStatsManager), "Save"), HarmonyPrefix] static bool Stats(ref bool __result) { __result = true; return !Active; }
-			[HarmonyPatch(typeof(GameOptions), "Save"), HarmonyPrefix] static bool Options(ref bool __result) { __result = true; return !Active; }
+			// The options (keys, sound) are saved as usual: nothing of the run is in them.
 			[HarmonyPatch(typeof(GameManager), "DoMidgameSave"), HarmonyPrefix] static bool Midgame() { return !Active; }
 			[HarmonyPatch(typeof(GameManager), "InvalidateMidgameSave"), HarmonyPrefix] static bool Invalidate() { return !Active; }
 			[HarmonyPatch(typeof(GameManager), "RevalidateMidgameSave"), HarmonyPrefix] static bool Revalidate() { return !Active; }

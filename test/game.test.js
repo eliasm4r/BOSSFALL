@@ -97,6 +97,19 @@ test('options: slot count, hard bosses only, own games per player', () => {
   assert.strictEqual(own.games.length, 0);
 });
 
+test('Monster Hunter: World comes up once per run at most, also after a loss or a reroll to another game', () => {
+  const mhw = mk(582010, 4), count = s => s.players.p1.slots.filter(b => b.appid === 582010).length;
+  let seen = 0;
+  for (let k = 0; k < 200; k++) {
+    let s = createRace(['p1'], [mhw, mk(1, 9)], Math.random, {}, { slots: 5 }); seen += count(s);
+    assert.ok(count(s) <= 1);
+    s = fail(s, 'p1'); assert.ok(count(s) <= 1);
+    for (let i = 0; i < 5; i++) { s = reroll(s, 'p1', i, Math.random, true); assert.ok(count(s) <= 1); }
+  }
+  assert.ok(seen > 0);
+  assert.strictEqual(count(createRace(['p1'], [mhw], Math.random, {}, { slots: 3 })), 3); // the only game ticked
+});
+
 test('reroll swaps one boss for another of the same game, never a beaten one', () => {
   const s = createRace(['p1', 'p2'], [mk(1, 3)], Math.random, {}, { slots: 2 }), was = s.players.p1.slots;
   const r = reroll(s, 'p1', 1);
@@ -108,6 +121,13 @@ test('reroll swaps one boss for another of the same game, never a beaten one', (
   assert.strictEqual(reroll(s, 'p1', 9), s);
   const one = createRace(['p1'], [mk(1, 1)], Math.random, {}, { slots: 1 });
   assert.strictEqual(reroll(one, 'p1', 0), one);
+  assert.strictEqual(reroll(one, 'p1', 0, Math.random, true), one); // another game asked, only one in the race
+  for (let k = 0; k < 30; k++) { // another game: always one of the race where this player has a boss left
+    const m = createRace(['p1', 'p2'], [mk(1, 3), mk(2, 3), mk(3, 1)], Math.random, { p1: ['3:' + mk(3, 1).bosses[0]] }, { slots: 2 }), b = m.players.p1.slots[1];
+    const n = reroll(m, 'p1', 1, Math.random, true).players.p1.slots;
+    assert.ok(n[1].appid !== b.appid && n[1].appid !== 3 && mk(n[1].appid, 3).bosses.includes(n[1].name) && n[1].game === mk(n[1].appid, 3).name);
+    assert.strictEqual(n[0], m.players.p1.slots[0]);
+  }
 });
 
 test('hardOnly also draws impossible bosses', () => {

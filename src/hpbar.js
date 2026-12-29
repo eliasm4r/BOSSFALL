@@ -32,7 +32,7 @@ function startBar({ BrowserWindow, screen }, file, info) {
     if (win.isDestroyed()) return stop();
     if (!win.ready) return;
     if (!s.front || !s.height) return win.hide(); // another window in front, or the game minimized
-    const u = s.height / 720, box = { x: Math.round(s.x + s.width / 2 - 270 * u), y: s.y, width: Math.round(540 * u), height: Math.round(130 * u) };
+    const u = s.height / 960, box = { x: Math.round(s.x + s.width / 2 - 270 * u), y: s.y, width: Math.round(540 * u), height: Math.round(130 * u) };
     if (JSON.stringify(box) !== place) { place = JSON.stringify(box); win.setBounds(screen.screenToDipRect(null, box)); }
     if (`${s.hp} ${s.max}` !== last) { last = `${s.hp} ${s.max}`; win.webContents.executeJavaScript(`setHp(${s.hp}, ${s.max})`).catch(() => {}); }
     if (!win.isVisible()) win.showInactive();

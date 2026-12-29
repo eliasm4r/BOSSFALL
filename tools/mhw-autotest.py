@@ -12,7 +12,7 @@ GAME = next(p for p in (l.replace('\\\\', '/') + '/steamapps/common/Monster Hunt
 DIR, INI = GAME + '/BossFall', GAME + '/graphics_option.ini'
 SAVES = glob.glob(STEAM + '/userdata/*/582010/remote/SAVEDATA1000')
 OUT = ROOT + '/tools/mhw-shots'
-LEND = os.environ.get('LEND') # LEND=1: as a player without a hunter
+LEND = os.environ.get('LEND') # LEND=nohunter: as a player without a hunter; LEND=beginner: whose hunters were just created
 WIN, LOSE = '141b6f540', '141b705b0' # the game's functions (15.23): quest completed, quest failed
 
 class SI(C.Structure): _fields_ = [('cb', W.DWORD), ('r', W.LPWSTR), ('desk', W.LPWSTR), ('rest', C.c_byte * 80)]
@@ -49,7 +49,7 @@ def run(arg):
     for f in ('bossfall.log', 'result.json'):
         if os.path.exists(DIR + '/' + f): os.remove(DIR + '/' + f)
     line = lambda k: ' '.join(map(str, drawn[k]))
-    open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {line('set')}\nquest {line('quest')}\nnoachievements\nautotest {'nohunter' if LEND else 'look'}\n")
+    open(DIR + '/request.txt', 'w').write(f"until {int(time.time()) + 600}\nboss {boss}\nset {line('set')}\nquest {line('quest')}\nnoachievements\nautotest {LEND or 'look'}\n")
     t, pid = time.time(), start()
     try:
         there = wait(r'in front of monster (\d+): (\d+) away, health (\d+), stage (\d+), quests at (\w+)', float(os.environ.get('WAIT', 150)))

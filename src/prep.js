@@ -428,13 +428,14 @@ const suits = (j, w) => {
 };
 // Gear up to just above the boss: from the rarity below its own to the next one, never past the end of a rank (8 high, 12 master).
 const mhwRarity = (b, r) => r >= b.cap - 1 && r <= (b.cap % 4 ? b.cap + 1 : b.cap);
-// The weapons that may be drawn: nothing the boss shrugs off, neither the weaker third nor the strongest sixth.
+// The weapons that may be drawn: the best of the game for the boss's rank, so that a fight stays short enough for a race. Nothing the boss
+// shrugs off, and an edge that does not bounce: white at least in master rank, blue in high rank.
 function mhwWeapons(boss, cls) {
-  const b = MHW.bosses[boss], all = MHW.weapons.filter(w => w.cls === cls && mhwRarity(b, w.rarity)).sort((x, y) => x.power - y.power);
-  const fair = all.slice(Math.floor(all.length / 3), all.length - Math.floor(all.length / 6));
-  if (!b.elemental) return fair.filter(w => !w.el || b.weak.includes(w.el));
-  // only element damage counts: a bowgun has it through its ammo, so it must load freeze rounds (the mod fills the pouch with them)
-  return fair.map(w => w.freeze >= 3 ? { ...w, el: 'ice' } : w).filter(w => b.weak.includes(w.el));
+  const b = MHW.bosses[boss], master = b.cap > 8;
+  const best = MHW.weapons.filter(w => w.cls === cls && (master ? w.rarity >= 11 : w.rarity >= 7 && w.rarity <= 9) && (w.sharp ?? 6) >= (master ? 5 : 4))
+    .map(w => b.elemental && w.freeze >= 3 ? { ...w, el: 'ice' } : w) // only element damage counts: a bowgun has it through its ammo, so it must load freeze rounds (the mod fills the pouch with them)
+    .filter(w => b.weak.includes(w.el) || (!w.el && !b.elemental)).sort((x, y) => y.power - x.power);
+  return best.slice(0, Math.max(5, Math.ceil(best.length / 2)));
 }
 // { show: what the player sees, set: weapon class + id, 5 armor ids, 3 jewel ids for the weapon and each piece }
 function mhwLoadout(boss, cls, rand = Math.random) {
@@ -505,8 +506,17 @@ const mhw = {
     this.sets = drawn.map(x => x.set);
     return drawn.map(x => x.show);
   },
+  // Nothing can be drawn over exclusive fullscreen: the game goes borderless (same picture), so that the health bar shows.
+  borderless(d) {
+    const f = path.join(d, 'graphics_option.ini');
+    try {
+      const ini = fs.readFileSync(f, 'latin1'), now = ini.replace(/^(ScreenMode=)full ?screen/im, '$1Borderless');
+      if (now !== ini) fs.writeFileSync(f, now, 'latin1');
+    } catch { /* no settings yet, or read-only: the fight matters more than the bar */ }
+  },
   // The player kept set i: the hunter will wear it.
   pick(ctx, boss, i) {
+    this.borderless(this.dir(ctx));
     fs.writeFileSync(path.join(this.dir(ctx), 'BossFall', 'request.txt'), `until ${Math.floor(Date.now() / 1000) + VALID_S}\nboss ${boss}\nset ${this.sets[i].join(' ')}\nquest ${MHW_QUESTS[boss].join(' ')}\n${noAch(ctx)}`);
     return { hpFile: path.join(this.dir(ctx), 'BossFall', 'hp.txt') }; // the mod writes the monster's health there (src/hpbar.js)
   },

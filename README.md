@@ -124,7 +124,7 @@ yourself and press **Beaten** or **Failed**.
 | Elden Ring Nightreign (1.3.3, offline) | ✅ straight into the arena of day 3 | ✅ pick your Nightfarer: level 15, weapons of their kind, talismans, items | ✅ |
 | Dark Souls Remastered (offline) | ✅ | ✅ | ✅ |
 | Sekiro: Shadows Die Twice (offline) | ✅ | ✅ | ✅ |
-| Monster Hunter: World (offline) | ✅ in the arena, or the boss's own lair | ✅ pick a weapon class, then 1 of 3 sets, worn in game, with a full pouch and a meal, plus the monster's health bar (not in exclusive fullscreen) | ✅ |
+| Monster Hunter: World (offline) | ✅ in the arena, or the boss's own lair | ✅ pick a weapon class, then 1 of 3 sets, worn in game, with a full pouch and a meal, plus the monster's health bar | ✅ |
 | Undertale, Deltarune | in the browser, on [deltarunesim.com](https://deltarunesim.com) | — | — |
 
 ## FAQ

@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
   put(66000); await wait(4000);
   const win = BrowserWindow.getAllWindows()[0];
   check('shown', win?.isVisible());
-  const b = screen.dipToScreenRect(null, win.getBounds()); check('place ' + JSON.stringify(b), Math.abs(b.x - 555) < 3 && b.y === 0 && Math.abs(b.width - 810) < 3);
+  const b = screen.dipToScreenRect(null, win.getBounds()); check('place ' + JSON.stringify(b), Math.abs(b.x - 656) < 3 && b.y === 0 && Math.abs(b.width - 608) < 3);
   put(47520); await wait(350); await shot('hit');
   check('health read', (await win.webContents.executeJavaScript('document.querySelector(".pct").textContent')) === '72 %');
   put(12000); await wait(1800); await shot('low');

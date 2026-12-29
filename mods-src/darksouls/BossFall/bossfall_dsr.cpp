@@ -310,6 +310,17 @@ static DWORD WINAPI Main(void*) {
 	if (g_req.hasFog) { Land(); if (auto p = Pos()) Log("at the fog gate: %.1f %.1f %.1f (wanted %.1f %.1f %.1f)", p[0], p[1], p[2], g_req.fog[0], g_req.fog[1], g_req.fog[2]); }
 	Log("after travel, hp %d/%d, level %d", Hp(), Rd<int32_t>(ChrData1(), HP_OFS + 4), Rd<int32_t>(Pgd(), 0x90));
 	if (!g_req.autotest.empty()) Sleep(4000); // time for the screenshot
+	if (g_req.autotest == "walk") { // through the gate and straight on: what happens on the way in?
+		Log("rings worn %d %d", Rd<int32_t>(Pgd(), SLOT_ID + 4 * 13), Rd<int32_t>(Pgd(), SLOT_ID + 4 * 14));
+		float f[4]; memcpy(f, g_req.fog, 16); float dx = -sinf(f[3]), dz = -cosf(f[3]);
+		for (int i = 0; i < 60; i++) {
+			auto p = Pos(); int hp = Hp();
+			if (i % 2 == 0 || hp <= 0) Log("  walk %d: %.1f %.1f %.1f hp %d", i, p ? p[0] : 0, p ? p[1] : 0, p ? p[2] : 0, hp);
+			if (hp <= 0) break;
+			if (p && i < 20 && p[1] > g_req.fog[1] - 3) { f[0] = g_req.fog[0] + dx * i; f[1] = p[1] + .2f; f[2] = g_req.fog[2] + dz * i; Teleport(f); }
+			Sleep(250);
+		}
+	}
 	if (g_req.autotest == "win") SetFlag(g_req.done, true);
 	if (g_req.autotest == "lose") if (auto c = ChrData1()) *(int32_t*)(c + HP_OFS) = 0;
 	// A real death keeps HP at 0 for seconds; a lone 0 read during a load is not one.
